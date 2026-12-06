@@ -8,13 +8,13 @@ Window {
     minimumWidth: 900
     minimumHeight: 620
     visible: true
-    title: "Xuper TV · Nova Qt"
-    color: "#0B0B0E"
+    title: "Nova 2.0 · Notflix Alpha 1"
+    color: "#0B0B0D"
 
     // The banner and rails grow together on bigger displays. There is never
     // a wall of cards pasted over the image in maximized/fullscreen mode.
     readonly property real homeRowsTop:
-        Math.max(460,Math.min(580,height * 0.52))
+        Math.round(height * 0.72)
     readonly property real backdropBottom: homeRowsTop + 85
 
     // One focus path serves the keyboard and the paired iPhone's D-pad.
@@ -130,7 +130,7 @@ Window {
             x: 0
             y: root.homeRowsTop
             width: page.width
-            spacing: 32
+            spacing: 18
 
             NovaRail {
                 id: demoRail
@@ -275,8 +275,8 @@ Window {
             width: Math.min(620,root.width - 80)
             height: Math.min(400,root.height - 90)
             anchors.centerIn: parent
-            color: "#18171F"
-            border.color: "#4B4558"
+            color: "#18181D"
+            border.color: "#26262C"
             border.width: 1
             radius: 19
             antialiasing: true
