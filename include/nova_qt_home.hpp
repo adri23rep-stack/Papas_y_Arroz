@@ -18,7 +18,6 @@
 class NovaQtHome : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList discovery READ discovery NOTIFY changed)
-    Q_PROPERTY(QString discoveryStatus READ discoveryStatus NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QVariantList demoItems READ demoItems NOTIFY changed)
     Q_PROPERTY(bool catalogConnected READ catalogConnected NOTIFY changed)
@@ -66,7 +65,6 @@ class NovaQtHome : public QObject {
 public:
     explicit NovaQtHome(QObject* parent=nullptr);
     ~NovaQtHome() override;
-    QString discoveryStatus() const{return discovery_status_;}
     const QVariantList& discovery() const{return discovery_;}
     const QVariantList& channels() const{return channels_;}
     const QVariantList& demoItems() const{return demo_items_;}
@@ -160,9 +158,7 @@ private:
     void navigate(int dx,int dy);
     void clickPointer(bool down);
     QVariantList discovery_;
-    std::vector<xs::Entry> discovery_entries_,offline_discovery_,live_discovery_;
-    QString discovery_status_;
-    void updateDiscovery();
+    std::vector<xs::Entry> discovery_entries_;
     QVariantList channels_,series_,movies_,items_,continue_watching_,demo_items_;
     std::vector<xs::Entry> continue_entries_;
     xs::Entry featured_entry_,active_entry_;
