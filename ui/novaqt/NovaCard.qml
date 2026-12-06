@@ -25,6 +25,9 @@ Item {
     property bool focused: false
     property bool hovered: mouse.containsMouse
     property bool cinematicExpansion: false
+    Accessible.role: Accessible.Button
+    Accessible.name: entry.title || ""
+    Accessible.onPressAction: card.activated()
     property bool expanded: false
     property int artWidth: channel ? 224 : cinematicExpansion ? 210 : 166
     property int artHeight: channel ? 126 : cinematicExpansion ? 311 : 249
@@ -173,6 +176,7 @@ Item {
             width: frame.width - 28
             visible: cover.status !== Image.Ready
             text: card.entry.title || ""
+            textFormat: Text.PlainText
             maximumLineCount: 3
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
@@ -187,6 +191,7 @@ Item {
             y: card.artHeight + 9
             width: card.artWidth - 8
             text: (card.entry.metadataOnly ? "ⓘ " : "") + (card.entry.title || "")
+            textFormat: Text.PlainText
             color: card.active ? "#FFFFFF" : "#D9D7E0"
             font.family: "Segoe UI"
             font.pixelSize: card.channel ? 15 : 14
@@ -266,6 +271,7 @@ Item {
             Text {
                 width: parent.width
                 text: card.entry.description || "Sin descripción disponible."
+                textFormat: Text.PlainText
                 color: "#C4C4CC"
                 font.pixelSize: 14
                 wrapMode: Text.Wrap
