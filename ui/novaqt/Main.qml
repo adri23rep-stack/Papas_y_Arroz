@@ -8,7 +8,7 @@ Window {
     minimumWidth: 900
     minimumHeight: 620
     visible: true
-    title: "Nova 2.0 · Notflix Alpha 1"
+    title: "Nova 2.0 · Notflix (desarrollo)"
     color: "#0B0B0D"
 
     // The banner and rails grow together on bigger displays. There is never
@@ -18,6 +18,7 @@ Window {
     readonly property real backdropBottom: homeRowsTop + 85
 
     // One focus path serves the keyboard and the paired iPhone's D-pad.
+    property var metadataEntry: null
     property string zone: "hero"
     property int heroIndex: 0
     property int railIndex: 0
@@ -58,7 +59,7 @@ Window {
         if (step < 0) { zone = "hero"; page.contentY = 0 }
     }
     function move(dx, dy) {
-        if (overlay.pairingVisible || overlay.qualityVisible || novaHome.featuredInfoVisible || editingSearch) return
+        if (metadataEntry !== null || overlay.pairingVisible || overlay.qualityVisible || novaHome.featuredInfoVisible || editingSearch) return
         if (zone === "nav") {
             tabIndex = Math.max(0, Math.min(6, tabIndex + dx))
             if (dy > 0) zone = inCatalog ? "grid" : "hero"
@@ -75,6 +76,7 @@ Window {
         }
     }
     function choose() {
+        if (metadataEntry !== null) { metadataEntry = null; return }
         if (overlay.pairingVisible) { overlay.pairingVisible = false; return }
         if (overlay.qualityVisible) { overlay.qualityVisible = false; return }
         if (novaHome.featuredInfoVisible) {
@@ -85,11 +87,12 @@ Window {
             if (tabIndex === 6) overlay.pairingVisible = true
             else if (tabIndex === 5) overlay.qualityVisible = true
             else nav.activateTab(tabIndex)
-        } else if (inCatalog) novaHome.openItem(novaHome.selectedItem)
+        } else if (inCatalog) overlay.openSelected(novaHome.selectedItem)
         else if (zone === "hero") hero.activate(heroIndex)
         else if (zone === "rail") rails[railIndex].openCard(cardIndex)
     }
     function goBack() {
+        if (metadataEntry !== null) { metadataEntry = null; return }
         if (overlay.pairingVisible) overlay.pairingVisible = false
         else if (overlay.qualityVisible) overlay.qualityVisible = false
         else if (novaHome.featuredInfoVisible) novaHome.closeFeaturedInfo()
@@ -109,7 +112,7 @@ Window {
     Shortcut { sequence: "Return"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Enter"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Escape"; onActivated: root.goBack() }
-    Shortcut { sequence: "F9"; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
+    Shortcut { sequence: "F9"; enabled: root.metadataEntry === null; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
 
     Flickable {
         id: page
@@ -191,6 +194,7 @@ Window {
             }
             NovaRail {
                 id: discoveryRail
+                onMetadataRequested: (entry) => root.metadataEntry = entry
                 selected: root.zone === "rail" && root.railIndex === 5 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
@@ -217,6 +221,7 @@ Window {
         id: overlay
         now: root.clockMs
         gridFocused: root.zone === "grid"
+        onMetadataRequested: (entry) => root.metadataEntry = entry
         z: pairingVisible || qualityVisible ? 48 : 33
     }
     NovaTopNav {
@@ -352,6 +357,52 @@ Window {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: novaHome.closeFeaturedInfo()
                 }
+            }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: root.metadataEntry !== null
+        z: 60
+        color: "#0B0B0D"
+        MouseArea { anchors.fill: parent }
+        Column {
+            anchors.fill: parent
+            anchors.margins: Math.max(34, parent.width * 0.06)
+            spacing: 18
+            Text { text: "NOVA  /  DESCUBRIR"; color: "#E50914"; font.pixelSize: 18; font.bold: true }
+            Text {
+                width: parent.width
+                text: root.metadataEntry ? root.metadataEntry.title || "" : ""
+                color: "#F4F4F5"
+                font.pixelSize: 42
+                font.bold: true
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+            Text { text: "Solo información · Fuente de reproducción no disponible"; color: "#C4C4CC"; font.pixelSize: 17 }
+            Flickable {
+                width: parent.width
+                height: Math.max(100, parent.height - 250)
+                contentHeight: synopsis.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Text {
+                    id: synopsis
+                    width: parent.width
+                    text: root.metadataEntry ? root.metadataEntry.description || "Sin descripción disponible." : ""
+                    color: "#F4F4F5"
+                    font.pixelSize: 21
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+            }
+            Rectangle {
+                width: 144; height: 44; radius: 4
+                color: "#F4F4F5"
+                Text { anchors.centerIn: parent; text: "Volver"; color: "#0B0B0D"; font.bold: true; font.pixelSize: 17 }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.metadataEntry = null }
             }
         }
     }
