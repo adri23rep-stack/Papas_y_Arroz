@@ -29,22 +29,31 @@ Item {
     Accessible.name: entry.title || ""
     Accessible.onPressAction: card.activated()
     property bool expanded: false
+    property int openingDelay: 1200
+    property bool reduceMotion: false
+    property int expandedWidth: Math.max(330, Math.round(378 * artWidth / 210))
+    property int expandedHeight: Math.max(300, artHeight)
+    readonly property bool canExpand: cinematicExpansion && !reduceMotion && visible && !channel
+    function resetExpansion() {
+        expandDelay.stop()
+        expanded = false
+        if (active && canExpand) expandDelay.restart()
+    }
     property int artWidth: channel ? 224 : cinematicExpansion ? 210 : 166
     property int artHeight: channel ? 126 : cinematicExpansion ? 311 : 249
     readonly property bool active: hovered || focused
-    width: (expanded ? Math.max(378, artWidth) : artWidth) + 22
-    Behavior on width { enabled: card.cinematicExpansion; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-    onActiveChanged: {
-        if (active && cinematicExpansion) expandDelay.restart()
-        else { expandDelay.stop(); expanded = false }
-    }
-    onEntryChanged: { expandDelay.stop(); expanded = false; if (active && cinematicExpansion) expandDelay.restart() }
+    width: (expanded ? expandedWidth : artWidth) + 22
+    Behavior on width { enabled: card.cinematicExpansion && !card.reduceMotion; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    onActiveChanged: resetExpansion()
+    onEntryChanged: resetExpansion()
+    onCanExpandChanged: resetExpansion()
+    onOpeningDelayChanged: resetExpansion()
     Timer {
         id: expandDelay
-        interval: 1200
-        onTriggered: card.expanded = card.active && card.cinematicExpansion
+        interval: card.openingDelay
+        onTriggered: card.expanded = card.active && card.canExpand
     }
-    height: artHeight + (channel ? 72 : 52)
+    height: (expanded ? expandedHeight : artHeight) + (channel ? 72 : 52)
     z: active ? 2 : 0
     signal activated()
 
@@ -55,11 +64,13 @@ Item {
         width: card.artWidth
         height: card.artHeight + (card.channel ? 59 : 43)
         transformOrigin: Item.Center
-        scale: card.active && !card.cinematicExpansion ? 1.08 : 1.0
+        scale: card.active && !card.cinematicExpansion && !card.reduceMotion ? 1.08 : 1.0
         Behavior on scale {
+            enabled: !card.reduceMotion
             NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
         }
         Behavior on y {
+            enabled: !card.reduceMotion
             NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
         }
 
@@ -249,12 +260,12 @@ Item {
         x: 11
         y: 16
         width: Math.max(0, card.width - 22)
-        height: card.artHeight
+        height: card.expandedHeight
         clip: true
         visible: card.cinematicExpansion && (card.expanded || fade.opacity > 0)
         Rectangle {
             id: fade
-            width: Math.max(378, card.artWidth)
+            width: card.expandedWidth
             height: parent.height
             color: "#18181D"
             radius: 5
