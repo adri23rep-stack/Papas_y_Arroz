@@ -4,7 +4,10 @@ Item {
     id: rail
     property int selected: -1
     property double now: 0
+    signal metadataRequested(var entry)
     function openCard(index) {
+        if (!entries || index < 0 || index >= entries.length) return
+        if (entries[index].metadataOnly) { metadataRequested(entries[index]); return }
         if (demo) novaHome.openDemo(index)
         else if (sectionId === -1) novaHome.openContinue(index)
         else novaHome.openHomeCard(sectionId, index)
@@ -16,7 +19,7 @@ Item {
     property int sectionId: -1
     property bool showBrowse: sectionId >= 0
     readonly property bool empty: !entries || entries.length === 0
-    height: empty ? 90 : (channel ? 265 : 410)
+    height: empty ? 90 : (channel ? 265 : sectionId === -1 ? 290 : 410)
     width: parent ? parent.width : 1280
 
     Text {
@@ -71,7 +74,7 @@ Item {
         x: 43
         y: 49
         width: Math.max(0,rail.width - 58)
-        height: rail.channel ? 204 : 370
+        height: rail.channel ? 204 : rail.sectionId === -1 ? 240 : 370
         model: rail.entries
         orientation: ListView.Horizontal
         spacing: 7
@@ -89,6 +92,8 @@ Item {
             entry: modelData
             channel: rail.channel
             cinematicExpansion: !rail.channel && rail.sectionId >= 0
+            artWidth: rail.channel ? 224 : rail.sectionId === -1 ? 336 : 210
+            artHeight: rail.channel ? 126 : rail.sectionId === -1 ? 189 : 311
             live: rail.channel && !rail.demo
             now: rail.now
             focused: rail.selected === index
