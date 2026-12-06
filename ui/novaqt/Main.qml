@@ -82,6 +82,7 @@ Window {
     }
     function revealRail() {
         const row = rails[railIndex]
+        if (!row || !row.visible || row.empty) return
         const top = rows.y + row.y - nav.height - 12
         const bottom = rows.y + row.y + row.height + 12
         page.contentY = Math.max(0, Math.min(page.contentHeight - page.height,
@@ -467,9 +468,10 @@ Window {
             anchors.fill: parent
             anchors.margins: Math.max(34, parent.width * 0.06)
             spacing: 18
-            Text { text: "NOVA  /  DESCUBRIR"; color: "#E50914"; font.pixelSize: 18; font.bold: true }
+            Text { id: metadataHeading; text: "NOVA  /  DESCUBRIR"; color: "#E50914"; font.pixelSize: 18; font.bold: true }
             Text {
                 width: parent.width
+                id: metadataTitle
                 text: root.metadataEntry ? root.metadataEntry.title || "" : ""
                 textFormat: Text.PlainText
                 color: "#F4F4F5"
@@ -479,10 +481,10 @@ Window {
                 maximumLineCount: 2
                 elide: Text.ElideRight
             }
-            Text { text: "Solo información · Fuente de reproducción no disponible"; color: "#C4C4CC"; font.pixelSize: 17 }
+            Text { id: metadataStatus; text: "Solo información · Fuente de reproducción no disponible"; color: "#C4C4CC"; font.pixelSize: 17 }
             Flickable {
                 width: parent.width
-                height: Math.max(100, parent.height - 250)
+                height: Math.max(60, parent.height - metadataHeading.height - metadataTitle.height - metadataStatus.height - metadataBack.height - parent.spacing * 4)
                 contentHeight: synopsis.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -497,6 +499,7 @@ Window {
                 }
             }
             Rectangle {
+                id: metadataBack
                 width: 144; height: 44; radius: 4
                 color: "#F4F4F5"
                 Text { anchors.centerIn: parent; text: "Volver"; color: "#0B0B0D"; font.bold: true; font.pixelSize: 17 }
@@ -560,6 +563,6 @@ Window {
         z: 100
         color: "black"
         opacity: 0.85 * (1 - novaHome.brightness / 100)
-        Behavior on opacity { NumberAnimation { duration: 100 } }
+        Behavior on opacity { enabled: !root.reduceHomeMotion; NumberAnimation { duration: 100 } }
     }
 }
