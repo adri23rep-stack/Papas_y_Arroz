@@ -35,6 +35,7 @@ Item {
     property int expandedHeight: Math.max(300, artHeight)
     readonly property bool canExpand: cinematicExpansion && !reduceMotion && visible && !channel
     function resetExpansion() {
+        if (!expandDelay) return
         expandDelay.stop()
         expanded = false
         if (active && canExpand) expandDelay.restart()
@@ -48,6 +49,7 @@ Item {
     onEntryChanged: resetExpansion()
     onCanExpandChanged: resetExpansion()
     onOpeningDelayChanged: resetExpansion()
+    Component.onCompleted: resetExpansion()
     Timer {
         id: expandDelay
         interval: card.openingDelay
@@ -82,7 +84,7 @@ Item {
             radius: 16
             color: "#000000"
             opacity: card.active ? 0.65 : 0.20
-            Behavior on opacity { NumberAnimation { duration: 90 } }
+            Behavior on opacity { enabled: !card.reduceMotion; NumberAnimation { duration: 90 } }
         }
 
         Rectangle {
@@ -94,7 +96,7 @@ Item {
             color: "#19191F"
             border.color: card.active ? "#F4F4F5" : "#34343B"
             border.width: card.active ? 2 : 0
-            Behavior on border.color { ColorAnimation { duration: 175 } }
+            Behavior on border.color { enabled: !card.reduceMotion; ColorAnimation { duration: 175 } }
         }
 
         Image {
@@ -209,7 +211,7 @@ Item {
             font.weight: card.active ? Font.DemiBold : Font.Medium
             elide: Text.ElideRight
             maximumLineCount: 1
-            Behavior on color { ColorAnimation { duration: 175 } }
+            Behavior on color { enabled: !card.reduceMotion; ColorAnimation { duration: 175 } }
         }
         Text {
             x: 4
