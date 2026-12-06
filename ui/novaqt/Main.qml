@@ -24,7 +24,7 @@ Window {
     property int cardIndex: 0
     property int tabIndex: 0
     property double clockMs: Date.now()
-    property var rails: [demoRail, resumeRail, tvRail, seriesRail, movieRail]
+    property var rails: [demoRail, resumeRail, tvRail, seriesRail, movieRail, discoveryRail]
     readonly property bool editingSearch: nav.searchOpen
     property bool inCatalog: novaHome.browsing
     onInCatalogChanged: {
@@ -188,6 +188,16 @@ Window {
                 sectionId: 2
                 channel: false
                 visible: novaHome.catalogConnected
+            }
+            NovaRail {
+                id: discoveryRail
+                selected: root.zone === "rail" && root.railIndex === 5 ? root.cardIndex : -1
+                now: root.clockMs
+                width: rows.width
+                heading: "Descubrir · Solo información"
+                entries: novaHome.discovery
+                sectionId: 3
+                visible: novaHome.discovery.length > 0
             }
             Text {
                 x: 54
