@@ -1,4 +1,5 @@
 #include "nova_qt_home.hpp"
+#include "nova_discovery_qt.hpp"
 #include "nova_catalog_cache.hpp"
 #include "remote_server.hpp"
 #include "remote_pairing_qr.hpp"
@@ -183,6 +184,7 @@ QVariantMap itemFor(const xs::Entry& e){
                                     {"start",QString::fromStdString(program.start)},
                                     {"end",QString::fromStdString(program.end)}});
     return {{QStringLiteral("schedule"),schedule},
+            {QStringLiteral("metadataOnly"),nova_discovery::metadata(e)},
             {QStringLiteral("title"),QString::fromStdString(e.title)},
             {QStringLiteral("artwork"),cover?QString::fromStdString(e.artwork):QString()},
             {QStringLiteral("kind"),static_cast<int>(e.kind)},
@@ -614,6 +616,14 @@ void NovaQtHome::refresh(){
         public_channels_=std::move(result.catalog);mergePublicChannels();updateFeatured();emit changed();
     });
     iptv->setFuture(QtConcurrent::run(&publicSpanishPlaylist));
+    auto* discovery=new QFutureWatcher<std::vector<xs::Entry>>(this);
+    connect(discovery,&QFutureWatcher<std::vector<xs::Entry>>::finished,this,[this,discovery,refresh_epoch]{
+        auto result=discovery->result();discovery->deleteLater();
+        if(refresh_epoch!=refresh_epoch_)return;
+        discovery_entries_=std::move(result);
+        discovery_=listFor(discovery_entries_);emit changed();
+    });
+    discovery->setFuture(QtConcurrent::run([](){return nova_discovery::readSnapshot(QStringLiteral("notflix_catalog.json"));}));
     auto* watcher=new QFutureWatcher<HomeSnapshot>(this);
     connect(watcher,&QFutureWatcher<HomeSnapshot>::finished,this,[this,watcher,refresh_epoch](){
         const auto snap=watcher->result();
@@ -700,7 +710,8 @@ void NovaQtHome::showCatalog(xs::Catalog catalog,bool pushHistory){
     emit changed();
 }
 void NovaQtHome::openSection(int row){
-    if(row<0||row>2||loading_)return;
+    if(row<0||row>3||loading_)return;
+    if(row==3){xs::Catalog page;page.title="Descubrir · Solo información";page.entries=discovery_entries_;history_.clear();showCatalog(std::move(page),false);return;}
     selected_section_=row;
     xs::Catalog page;
     page.title=row==0?"TV en vivo":row==1?"Series":"Películas";
@@ -755,7 +766,7 @@ void NovaQtHome::openSection(int row){
 
 void NovaQtHome::openHomeCard(int row,int index){
     if((loading_&&!source_request_)||index<0)return;
-    const auto& entries=row==0?channel_entries_:
+    const auto& entries=row==3?discovery_entries_:row==0?channel_entries_:
                         row==1?series_entries_:movie_entries_;
     if(static_cast<size_t>(index)>=entries.size())return;
     selected_section_=row;
@@ -775,6 +786,10 @@ void NovaQtHome::openItem(int index){
     activate(page_.entries[static_cast<size_t>(index)]);
 }
 void NovaQtHome::activate(const xs::Entry& e){
+    if(nova_discovery::metadata(e)){
+        status_=QStringLiteral("Solo información · %1 · %2").arg(QString::fromStdString(e.title),QString::fromStdString(e.description));
+        emit changed();return;
+    }
     if(source_request_){
         if(e.kind==active_entry_.kind&&e.content_id==active_entry_.content_id&&
            e.channel_code==active_entry_.channel_code&&e.series_id==active_entry_.series_id)return;
@@ -959,12 +974,17 @@ void NovaQtHome::home(){
 void NovaQtHome::search(const QString& query){
     const QString text=query.trimmed();
     if(text.size()<2||loading_)return;
+    auto localMatches=[this,text](xs::Catalog& results,bool includePreviews){
+        if(includePreviews)for(const auto* group:{&channel_entries_,&series_entries_,&movie_entries_})
+            for(const auto& e:*group)if(QString::fromStdString(e.title).contains(text,Qt::CaseInsensitive))results.entries.push_back(e);
+        std::vector<xs::Entry> matches;
+        for(const auto& e:discovery_entries_)if(QString::fromStdString(e.title).contains(text,Qt::CaseInsensitive))matches.push_back(e);
+        nova_discovery::append(results.entries,matches);
+    };
     if(!session_){
         xs::Catalog results;
         results.title="Resultados: "+text.toStdString();
-        for(const auto& e:channel_entries_)
-            if(QString::fromStdString(e.title).contains(text,Qt::CaseInsensitive))
-                results.entries.push_back(e);
+        localMatches(results,true);
         history_.clear();
         showCatalog(std::move(results),false);
         return;
@@ -973,15 +993,14 @@ void NovaQtHome::search(const QString& query){
     emit changed();
     auto* watcher=new QFutureWatcher<xs::BrowseResult>(this);
     const auto session=session_;
-    connect(watcher,&QFutureWatcher<xs::BrowseResult>::finished,this,[this,watcher,text](){
+    connect(watcher,&QFutureWatcher<xs::BrowseResult>::finished,this,[this,watcher,text,localMatches](){
         const auto result=watcher->result();
         loading_=false;
-        if(result.ok){
-            xs::Catalog page=result.catalog;
-            page.title="Resultados: "+text.toStdString();
-            history_.clear();
-            showCatalog(std::move(page),false);
-        }else status_=QString::fromStdString(result.status);
+        xs::Catalog page=result.ok?result.catalog:xs::Catalog{};
+        page.title="Resultados: "+text.toStdString();
+        localMatches(page,!result.ok);
+        history_.clear();showCatalog(std::move(page),false);
+        if(!result.ok)status_=QStringLiteral("Resultados locales · ")+QString::fromStdString(result.status);
         emit changed();
         watcher->deleteLater();
     });
