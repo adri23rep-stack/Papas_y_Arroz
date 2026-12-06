@@ -1,0 +1,16 @@
+{
+  "metas": [
+    {
+      "id": "fixture-movie",
+      "type": "movie",
+      "name": "Película de prueba (ficticia)",
+      "description": "Ficha de prueba sin reproducción."
+    },
+    {
+      "id": "fixture-series",
+      "type": "series",
+      "name": "Serie de prueba (ficticia)",
+      "description": "Ficha de prueba sin reproducción."
+    }
+  ]
+}
