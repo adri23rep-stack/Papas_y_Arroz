@@ -23,7 +23,7 @@ Item {
         return untimed
     }
     property bool focused: false
-    property bool hovered: mouse.containsMouse
+    property bool hovered: mouse.containsMouse && card.visible
     property bool cinematicExpansion: false
     Accessible.role: Accessible.Button
     Accessible.name: entry.title || ""
@@ -160,7 +160,7 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.clearRect(0,0,width,height)
-                ctx.fillStyle = "#0B0B0E"
+                ctx.fillStyle = "#0B0B0D"
                 for (let i = 0; i < 4; ++i) {
                     ctx.save()
                     ctx.translate(i%2 ? width : 0, i>=2 ? height : 0)
@@ -206,6 +206,7 @@ Item {
             width: card.artWidth - 8
             visible: card.live
             text: card.airing ? "Ahora en vivo · " + card.airing.title : "En vivo"
+            textFormat: Text.PlainText
             color: "#8D8D99"
             font.family: "Segoe UI"
             font.pixelSize: 11
@@ -242,48 +243,97 @@ Item {
         }
     }
 
-    // Desktop adaptation: portrait remains intact; the description expands beside it.
-    Rectangle {
-        x: card.artWidth + 11
+    // Notflix's stacked expanded layout: 58% artwork, 42% information.
+    // Measure the inner surface at its final width and clip the reveal.
+    Item {
+        x: 11
         y: 16
-        width: Math.max(0, card.width - card.artWidth - 22)
+        width: Math.max(0, card.width - 22)
         height: card.artHeight
-        visible: card.cinematicExpansion && width > 1
         clip: true
-        color: "#18181D"
-        radius: 5
-        opacity: card.expanded ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        Column {
-            anchors.fill: parent
-            anchors.margins: 12
-            spacing: 10
-            Text {
+        visible: card.cinematicExpansion && (card.expanded || fade.opacity > 0)
+        Rectangle {
+            id: fade
+            width: Math.max(378, card.artWidth)
+            height: parent.height
+            color: "#18181D"
+            radius: 5
+            opacity: card.expanded ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 90 } }
+            Item {
+                id: expandedArt
                 width: parent.width
-                text: card.entry.title || ""
-                color: "#F4F4F5"
-                font.pixelSize: 18
-                font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
+                height: Math.round(parent.height * 0.58)
+                clip: true
+                Rectangle { anchors.fill: parent; color: "#101014" }
+                Image {
+                    id: expandedCover
+                    anchors.fill: parent
+                    source: fade.opacity > 0 || card.expanded ? (card.entry.artwork || "") : ""
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.width: 500
+                    sourceSize.height: 750
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#0018181D" }
+                        GradientStop { position: 0.55; color: "#0018181D" }
+                        GradientStop { position: 1.0; color: "#DD18181D" }
+                    }
+                }
+                Text {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 10
+                    text: card.entry.title || ""
+                    textFormat: Text.PlainText
+                    color: "#F4F4F5"
+                    font.family: "Segoe UI"
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                }
             }
-            Text {
-                width: parent.width
-                text: card.entry.description || "Sin descripción disponible."
-                textFormat: Text.PlainText
-                color: "#C4C4CC"
-                font.pixelSize: 14
-                wrapMode: Text.Wrap
-                maximumLineCount: 8
-                elide: Text.ElideRight
+            Column {
+                x: 8
+                y: expandedArt.height + 8
+                width: parent.width - 16
+                spacing: 8
+                Text {
+                    width: parent.width
+                    text: card.entry.description || "Sin descripción disponible."
+                    textFormat: Text.PlainText
+                    color: "#C4C4CC"
+                    font.family: "Segoe UI"
+                    font.pixelSize: 14
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    width: 124; height: 32; radius: 4
+                    color: "#F4F4F5"
+                    Text {
+                        anchors.centerIn: parent
+                        text: card.entry.metadataOnly ? "Más información" : "Abrir  ›"
+                        color: "#0B0B0D"
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                    }
+                }
             }
-            Text {
-                width: parent.width
-                text: card.entry.metadataOnly ? "Solo información" : "Abrir  ›"
-                color: "#F4F4F5"
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
+            Rectangle {
+                anchors.fill: parent
+                radius: 5
+                color: "transparent"
+                border.width: 2
+                border.color: "#F4F4F5"
             }
         }
     }
