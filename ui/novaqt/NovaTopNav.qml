@@ -31,8 +31,8 @@ Item {
         width: parent.width
         height: 68
         gradient: Gradient {
-            GradientStop { position: 0; color: "#EE0B0B0E" }
-            GradientStop { position: 1; color: "#C50B0B0E" }
+            GradientStop { position: 0; color: "#EE0B0B0D" }
+            GradientStop { position: 1; color: "#C50B0B0D" }
         }
     }
     Rectangle {
@@ -43,10 +43,10 @@ Item {
         y: 13
         width: 42
         height: 42
-        radius: 12
-        color: pairMouse.containsMouse || nav.selected === 6 ? "#37313F" : "#222227"
+        radius: 4
+        color: pairMouse.containsMouse || nav.selected === 6 ? "#26262C" : "#222227"
         border.width: nav.selected === 6 ? 2 : 0
-        border.color: "#A78BFA"
+        border.color: "#E50914"
         Accessible.role: Accessible.Button
         Accessible.name: "Vincular iPhone por QR o PIN"
         Accessible.onPressAction: nav.pairRequested()
@@ -81,10 +81,10 @@ Item {
         y: 13
         width: 42
         height: 42
-        radius: 12
-        color: settingsMouse.containsMouse || nav.selected === 5 ? "#37313F" : "#222227"
+        radius: 4
+        color: settingsMouse.containsMouse || nav.selected === 5 ? "#26262C" : "#222227"
         border.width: nav.selected === 5 ? 2 : 0
-        border.color: "#A78BFA"
+        border.color: "#E50914"
         Accessible.role: Accessible.Button
         Accessible.name: "Ajustes de calidad de video"
         Accessible.onPressAction: nav.settingsRequested()
@@ -105,7 +105,15 @@ Item {
     Row {
         x: 53
         y: 22
-        spacing: 30
+        spacing: 24
+        Text {
+            text: "NOVA"
+            color: "#E50914"
+            font.family: "Segoe UI"
+            font.pixelSize: 25
+            font.weight: Font.Black
+            y: -6
+        }
         Repeater {
             model: ["Inicio", "TV", "Series", "Películas", "Buscar"]
             delegate: Item {
@@ -135,7 +143,7 @@ Item {
                     y: 29
                     radius: 1
                     opacity: (nav.selected >= 0 ? nav.selected === tab.index : tab.active) || tabMouse.containsMouse ? 1 : 0
-                    color: "#A78BFA"
+                    color: "#E50914"
                     Behavior on opacity { NumberAnimation { duration: 180 } }
                 }
                 MouseArea {
@@ -154,7 +162,7 @@ Item {
         height: 41
         radius: 11
         color: "#E922222A"
-        border.color: searchInput.activeFocus ? "#A78BFA" : "#4B4858"
+        border.color: searchInput.activeFocus ? "#E50914" : "#4B4858"
         visible: nav.searchOpen
         Text {
             x: 16
