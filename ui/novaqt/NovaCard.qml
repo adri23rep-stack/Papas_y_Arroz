@@ -24,10 +24,23 @@ Item {
     }
     property bool focused: false
     property bool hovered: mouse.containsMouse
-    property int artWidth: channel ? 224 : 166
-    property int artHeight: channel ? 126 : 249
+    property bool cinematicExpansion: false
+    property bool expanded: false
+    property int artWidth: channel ? 224 : cinematicExpansion ? 210 : 166
+    property int artHeight: channel ? 126 : cinematicExpansion ? 311 : 249
     readonly property bool active: hovered || focused
-    width: artWidth + 22
+    width: (expanded ? Math.max(378, artWidth) : artWidth) + 22
+    Behavior on width { enabled: card.cinematicExpansion; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    onActiveChanged: {
+        if (active && cinematicExpansion) expandDelay.restart()
+        else { expandDelay.stop(); expanded = false }
+    }
+    onEntryChanged: { expandDelay.stop(); expanded = false; if (active && cinematicExpansion) expandDelay.restart() }
+    Timer {
+        id: expandDelay
+        interval: 1200
+        onTriggered: card.expanded = card.active && card.cinematicExpansion
+    }
     height: artHeight + (channel ? 72 : 52)
     z: active ? 2 : 0
     signal activated()
@@ -39,12 +52,12 @@ Item {
         width: card.artWidth
         height: card.artHeight + (card.channel ? 59 : 43)
         transformOrigin: Item.Center
-        scale: card.active ? 1.08 : 1.0
+        scale: card.active && !card.cinematicExpansion ? 1.08 : 1.0
         Behavior on scale {
-            NumberAnimation { duration: 185; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
         }
         Behavior on y {
-            NumberAnimation { duration: 185; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
         }
 
         Rectangle {
@@ -55,17 +68,17 @@ Item {
             radius: 16
             color: "#000000"
             opacity: card.active ? 0.65 : 0.20
-            Behavior on opacity { NumberAnimation { duration: 185 } }
+            Behavior on opacity { NumberAnimation { duration: 90 } }
         }
 
         Rectangle {
             id: frame
             width: card.artWidth
             height: card.artHeight
-            radius: 15
+            radius: card.cinematicExpansion ? 5 : 15
             antialiasing: true
             color: "#19191F"
-            border.color: card.active ? "#A78BFA" : "#34343B"
+            border.color: card.active ? "#F4F4F5" : "#34343B"
             border.width: card.active ? 2 : 0
             Behavior on border.color { ColorAnimation { duration: 175 } }
         }
@@ -140,7 +153,7 @@ Item {
         Canvas {
             x: cover.x; y: cover.y
             width: cover.width; height: cover.height
-            visible: !card.channel
+            visible: !card.channel && !card.cinematicExpansion
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.clearRect(0,0,width,height)
@@ -200,7 +213,7 @@ Item {
             visible: !card.channel && typeof card.entry.resumeSeconds === "number" &&
                      card.entry.resumeSeconds > 5
             text: "REANUDAR · " + Math.floor(card.entry.resumeSeconds / 60) + " min"
-            color: "#A78BFA"
+            color: "#E50914"
             font.family: "Segoe UI"
             font.pixelSize: 11
             font.weight: Font.DemiBold
@@ -219,7 +232,52 @@ Item {
                 width: parent.width * Math.max(0,Math.min(1,card.airing ? card.airing.progress : 0))
                 height: parent.height
                 radius: 2
-                color: "#A78BFA"
+                color: "#E50914"
+            }
+        }
+    }
+
+    // Desktop adaptation: portrait remains intact; the description expands beside it.
+    Rectangle {
+        x: card.artWidth + 11
+        y: 16
+        width: Math.max(0, card.width - card.artWidth - 22)
+        height: card.artHeight
+        visible: card.cinematicExpansion && width > 1
+        clip: true
+        color: "#18181D"
+        radius: 5
+        opacity: card.expanded ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+        Column {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 10
+            Text {
+                width: parent.width
+                text: card.entry.title || ""
+                color: "#F4F4F5"
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                text: card.entry.description || "Sin descripción disponible."
+                color: "#C4C4CC"
+                font.pixelSize: 14
+                wrapMode: Text.Wrap
+                maximumLineCount: 8
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                text: "Abrir  ›"
+                color: "#F4F4F5"
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
             }
         }
     }
