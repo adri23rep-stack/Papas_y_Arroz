@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtCore
 
 Window {
     id: root
@@ -21,13 +22,31 @@ Window {
     property var metadataEntry: null
     property bool appearanceOpen: false
     property int appearanceRow: 0
-    property int cardSizePercent: 100
-    property int cardOpeningMs: 1200
-    property bool reduceHomeMotion: false
+    property alias cardSizePercent: appearanceSettings.cardSizePercent
+    property alias cardOpeningMs: appearanceSettings.cardOpeningMs
+    property alias reduceHomeMotion: appearanceSettings.reduceHomeMotion
+    Settings {
+        id: appearanceSettings
+        category: "Appearance"
+        location: StandardPaths.writableLocation(StandardPaths.AppLocalDataLocation).toString() + "/nova-appearance.ini"
+        property int cardSizePercent: 100
+        property int cardOpeningMs: 1200
+        property bool reduceHomeMotion: false
+        Component.onCompleted: {
+            if ([75, 87, 100].indexOf(cardSizePercent) < 0) cardSizePercent = 100
+            if ([150, 1200, 2000].indexOf(cardOpeningMs) < 0) cardOpeningMs = 1200
+        }
+    }
+    function resetAppearance() {
+        cardSizePercent = 100
+        cardOpeningMs = 1200
+        reduceHomeMotion = false
+        appearanceSettings.sync()
+    }
     readonly property var appearanceChoices: [[75, 87, 100], [150, 1200, 2000], [false, true]]
     function appearanceIndex(row) {
         const value = row === 0 ? cardSizePercent : row === 1 ? cardOpeningMs : reduceHomeMotion
-        return appearanceChoices[row].indexOf(value)
+        return Math.max(0, appearanceChoices[row].indexOf(value))
     }
     function changeAppearance(row, step) {
         const choices = appearanceChoices[row]
@@ -35,6 +54,7 @@ Window {
         if (row === 0) cardSizePercent = next
         else if (row === 1) cardOpeningMs = next
         else reduceHomeMotion = next
+        appearanceSettings.sync()
     }
     property bool featuredDetailsOpen: novaHome.featuredInfoVisible
     property int featuredAction: 0
@@ -52,6 +72,7 @@ Window {
         zone = inCatalog ? "grid" : "hero"
         nav.searchOpen = false
         page.contentY = 0
+        metadataEntry = null
     }
     Timer {
         interval: 15000
@@ -80,7 +101,7 @@ Window {
     }
     function move(dx, dy) {
         if (appearanceOpen) {
-            if (dy) appearanceRow = Math.max(0, Math.min(3, appearanceRow + dy))
+            if (dy) appearanceRow = Math.max(0, Math.min(4, appearanceRow + dy))
             if (dx && appearanceRow < 3) changeAppearance(appearanceRow, dx)
             return
         }
@@ -107,7 +128,8 @@ Window {
     }
     function choose() {
         if (appearanceOpen) {
-            if (appearanceRow === 3) appearanceOpen = false
+            if (appearanceRow === 4) appearanceOpen = false
+            else if (appearanceRow === 3) resetAppearance()
             else changeAppearance(appearanceRow, 1)
             return
         }
@@ -126,7 +148,8 @@ Window {
             else nav.activateTab(tabIndex)
         } else if (inCatalog) overlay.openSelected(novaHome.selectedItem)
         else if (zone === "hero") hero.activate(heroIndex)
-        else if (zone === "rail") rails[railIndex].openCard(cardIndex)
+        else if (zone === "rail" && rails[railIndex] && rails[railIndex].visible && !rails[railIndex].empty)
+            rails[railIndex].openCard(Math.min(cardIndex, rails[railIndex].entries.length - 1))
     }
     function goBack() {
         if (appearanceOpen) { appearanceOpen = false; return }
@@ -151,7 +174,7 @@ Window {
     Shortcut { sequence: "Enter"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Escape"; onActivated: root.goBack() }
     Shortcut { sequence: "F8"; enabled: root.metadataEntry === null && !root.featuredDetailsOpen && !overlay.qualityVisible && !overlay.pairingVisible && !root.editingSearch; onActivated: { root.appearanceRow = 0; root.appearanceOpen = !root.appearanceOpen } }
-    Shortcut { sequence: "F9"; enabled: !root.appearanceOpen && root.metadataEntry === null && !root.featuredDetailsOpen; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
+    Shortcut { sequence: "F9"; enabled: !root.appearanceOpen && root.metadataEntry === null && !root.featuredDetailsOpen && !overlay.pairingVisible && !root.editingSearch; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
 
     Flickable {
         id: page
@@ -490,7 +513,7 @@ Window {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(580, parent.width - 70)
-            height: 340
+            height: 400
             radius: 8
             color: "#18181D"
             MouseArea { anchors.fill: parent }
@@ -500,7 +523,7 @@ Window {
                 spacing: 12
                 Text { text: "Apariencia"; color: "#F4F4F5"; font.pixelSize: 26; font.bold: true }
                 Repeater {
-                    model: ["Tamaño de tarjetas", "Apertura de tarjetas", "Reducir movimiento", "Volver"]
+                    model: ["Tamaño de tarjetas", "Apertura de tarjetas", "Reducir movimiento", "Restaurar valores", "Volver"]
                     delegate: Rectangle {
                         required property int index
                         required property string modelData
@@ -508,7 +531,7 @@ Window {
                         color: root.appearanceRow === index ? "#F4F4F5" : "#26262C"
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData
-                        Accessible.onPressAction: { if (index === 3) root.appearanceOpen = false; else root.changeAppearance(index, 1) }
+                        Accessible.onPressAction: { if (index === 4) root.appearanceOpen = false; else if (index === 3) root.resetAppearance(); else root.changeAppearance(index, 1) }
                         Text {
                             anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
                             text: modelData; font.pixelSize: 16; font.bold: true
@@ -524,11 +547,11 @@ Window {
                         MouseArea {
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onEntered: root.appearanceRow = index
-                            onClicked: { if (index === 3) root.appearanceOpen = false; else root.changeAppearance(index, 1) }
+                            onClicked: { if (index === 4) root.appearanceOpen = false; else if (index === 3) root.resetAppearance(); else root.changeAppearance(index, 1) }
                         }
                     }
                 }
-                Text { text: "Ajustes de esta sesión · F8"; color: "#C4C4CC"; font.pixelSize: 13 }
+                Text { text: "Ajustes guardados localmente · F8"; color: "#C4C4CC"; font.pixelSize: 13 }
             }
         }
     }
