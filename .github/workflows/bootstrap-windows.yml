@@ -2,7 +2,7 @@ name: Xuper TV Desktop | Windows preview
 
 on:
   push:
-    branches: [main, windows-desktop-preview, feature/ui-cinematic-tv, feature/apple-controller-server, feature/cinematic-ui-v2, feature/search-remote-catalog, feature/youtube-browser-remote, fix/youtube-hidpi-video, feature/classic-remote-command-support, feature/video-enhanced-stage1, feature/video-enhanced-contrast-stage2, feature/video-enhanced-gpu-stage3, feature/xuper-native-engine-v1, feature/xuper-native-player-v2, feature/iphone-catalog-settings, feature/qr-pairing-remembered, feature/provider-catalog-tiles, fix/live-tv-recovery, feature/private-iphone-player, feature/nova-ui-from-scratch, feature/nova-veyra-engine]
+    branches: [main, windows-desktop-preview, feature/ui-cinematic-tv, feature/apple-controller-server, feature/cinematic-ui-v2, feature/search-remote-catalog, feature/youtube-browser-remote, fix/youtube-hidpi-video, feature/classic-remote-command-support, feature/video-enhanced-stage1, feature/video-enhanced-contrast-stage2, feature/video-enhanced-gpu-stage3, feature/xuper-native-engine-v1, feature/xuper-native-player-v2, feature/iphone-catalog-settings, feature/qr-pairing-remembered, feature/provider-catalog-tiles, fix/live-tv-recovery, feature/private-iphone-player, feature/nova-ui-from-scratch, feature/nova-veyra-engine, feature/nova-2.0-notflix]
     paths:
       - '.github/workflows/bootstrap-windows.yml'
       - 'patches/**'
@@ -225,6 +225,14 @@ jobs:
           cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/windows --parallel 2
           ctest --test-dir build/windows --output-on-failure
+      - name: Exercise Notflix card UI offline
+        if: github.ref_name == 'feature/nova-2.0-notflix'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          runner=$(find /ucrt64 -type f \( -iname qmltestrunner.exe -o -iname qmltestrunner6.exe \) -print -quit)
+          test -n "$runner"
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$runner" -input tests/qml
       - name: Exercise Nova-Veyra pipes with deterministic engine fixture
         shell: msys2 {0}
         run: python tests/test_veyra_stdio.py build/windows/nova_veyra_bridge_fixture.exe
@@ -320,6 +328,9 @@ jobs:
           # machine's hardcoded import directory will not exist on user PCs.
           printf '[Paths]\nPrefix = .\nPlugins = .\nQmlImports = qml\n' > dist/Xuper-TV-Desktop/qt.conf
           for name in QtQuick QtQuick/Window; do
+            if [[ "$GITHUB_REF_NAME" == 'feature/nova-2.0-notflix' ]]; then
+              test -s dist/Xuper-TV-Desktop/qml/QtCore/qmldir
+            fi
             test -s "dist/Xuper-TV-Desktop/qml/$name/qmldir" || {
               echo "Missing deployed QML import module: $name" >&2
               exit 1
@@ -537,6 +548,9 @@ jobs:
             "$qt"/qml/QtQuick/VectorImage
           test -s "$qt/XuperTVNovaQt.exe"
           for name in QtQuick QtQuick/Window; do
+            if [[ "$GITHUB_REF_NAME" == 'feature/nova-2.0-notflix' ]]; then
+              test -s dist/Xuper-TV-Desktop/qml/QtCore/qmldir
+            fi
             test -s "$qt/qml/$name/qmldir" || {
               echo "Qt-only preview missing required QML module $name" >&2
               exit 1
@@ -696,6 +710,6 @@ jobs:
         if: github.ref_name != 'main' && github.ref_name != 'windows-desktop-preview' && github.ref_name != 'feature/nova-ui-from-scratch' && github.head_ref != 'feature/nova-ui-from-scratch' && github.head_ref != 'feature/nova-quality-presets-seamless-restart'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'feature/nova-veyra-engine' && 'Nova-Veyra-Windows-Pilot' || 'XuperTV-Live-TV-Recovery-Windows' }}
+          name: ${{ github.ref_name == 'feature/nova-2.0-notflix' && 'Nova-2.0-Notflix-Windows-Test' || github.ref_name == 'feature/nova-veyra-engine' && 'Nova-Veyra-Windows-Pilot' || 'XuperTV-Live-TV-Recovery-Windows' }}
           path: dist/Xuper-TV-Desktop/
           if-no-files-found: error
