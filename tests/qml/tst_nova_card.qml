@@ -19,6 +19,8 @@ Item {
         function init() {
             mouseMove(scene, 760, 450)
             card.focused = false
+            card.reduceMotion = false
+            card.openingDelay = 1200
             card.channel = false
             card.cinematicExpansion = true
             card.entry = {title: "Fixture", description: "Offline test", metadataOnly: true}
@@ -42,6 +44,25 @@ Item {
             card.focused = false
             wait(1300)
             compare(card.expanded, false)
+        }
+        function test_fastOpening() {
+            card.openingDelay = 150
+            card.focused = true
+            tryCompare(card, "expanded", true, 900)
+        }
+        function test_reducedMotion() {
+            card.reduceMotion = true
+            card.focused = true
+            wait(1400)
+            compare(card.expanded, false)
+            compare(card.width, 232)
+        }
+        function test_delayChangedDuringFocus() {
+            card.focused = true
+            card.openingDelay = 150
+            tryCompare(card, "expanded", true, 900)
+            card.reduceMotion = true
+            tryCompare(card, "expanded", false)
         }
         function test_singleClick() {
             mouseClick(card, 50, 50)
