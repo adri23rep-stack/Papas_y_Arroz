@@ -18,7 +18,7 @@ Item {
     }
     function activateTab(index) {
         tabChosen(index)
-        if (index === 4) {
+        if (index === 5) {
             searchOpen = !searchOpen
             if (searchOpen) searchInput.forceActiveFocus()
             return
@@ -44,8 +44,8 @@ Item {
         width: 42
         height: 42
         radius: 4
-        color: pairMouse.containsMouse || nav.selected === 6 ? "#26262C" : "#222227"
-        border.width: nav.selected === 6 ? 2 : 0
+        color: pairMouse.containsMouse || nav.selected === 7 ? "#26262C" : "#222227"
+        border.width: nav.selected === 7 ? 2 : 0
         border.color: "#E50914"
         Accessible.role: Accessible.Button
         Accessible.name: "Vincular iPhone por QR o PIN"
@@ -82,8 +82,8 @@ Item {
         width: 42
         height: 42
         radius: 4
-        color: settingsMouse.containsMouse || nav.selected === 5 ? "#26262C" : "#222227"
-        border.width: nav.selected === 5 ? 2 : 0
+        color: settingsMouse.containsMouse || nav.selected === 6 ? "#26262C" : "#222227"
+        border.width: nav.selected === 6 ? 2 : 0
         border.color: "#E50914"
         Accessible.role: Accessible.Button
         Accessible.name: "Ajustes de calidad de video"
@@ -105,17 +105,16 @@ Item {
     Row {
         x: 53
         y: 22
-        spacing: 24
+        spacing: nav.width < 1100 ? 16 : 24
         Text {
             text: "NOVA"
             color: "#E50914"
             font.family: "Segoe UI"
             font.pixelSize: 25
             font.weight: Font.Black
-            y: -6
         }
         Repeater {
-            model: ["Inicio", "TV", "Series", "Películas", "Buscar"]
+            model: ["Inicio", "TV", "Series", "Películas", "Descubrir", "Buscar"]
             delegate: Item {
                 id: tab
                 required property string modelData
@@ -127,6 +126,7 @@ Item {
                     index === 1 ? novaHome.browsing && novaHome.pageTitle === "TV en vivo" :
                     index === 2 ? novaHome.browsing && novaHome.pageTitle === "Series" :
                     index === 3 ? novaHome.browsing && novaHome.pageTitle === "Películas" :
+                    index === 4 ? novaHome.browsing && novaHome.pageTitle.indexOf("Descubrir") === 0 :
                     nav.searchOpen
                 Text {
                     id: title
