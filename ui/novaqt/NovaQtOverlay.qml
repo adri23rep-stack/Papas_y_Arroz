@@ -8,6 +8,13 @@ Item {
 
     property double now: 0
     property bool gridFocused: false
+    signal metadataRequested(var entry)
+    function openSelected(index) {
+        if (index < 0 || index >= novaHome.items.length) return
+        const item = novaHome.items[index]
+        if (item.metadataOnly) metadataRequested(item)
+        else novaHome.openItem(index)
+    }
     readonly property int columns: Math.max(1, Math.floor(entries.width / entries.cellWidth))
     readonly property bool atFirstRow: novaHome.selectedItem < columns
     function moveGrid(dx, dy) {
@@ -19,21 +26,21 @@ Item {
         id: catalog
         anchors.fill: parent
         visible: novaHome.browsing
-        color: "#0B0B10"
+        color: "#0B0B0D"
         z: 10
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             y: 68
             height: 64
-            color: "#0B0B0E"
+            color: "#0B0B0D"
             Rectangle {
                 x: 30
                 y: 10
                 width: 72
                 height: 36
                 radius: 11
-                color: backMouse.containsMouse ? "#484057" : "#302B3B"
+                color: backMouse.containsMouse ? "#36363D" : "#24242A"
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Text {
                     anchors.centerIn: parent
@@ -70,7 +77,7 @@ Item {
             height: Math.max(220, parent.height - 181)
             model: novaHome.items
             currentIndex: novaHome.selectedItem
-            cellWidth: 248
+            cellWidth: width / Math.max(1, Math.floor(width / (novaHome.pageTitle === "TV en vivo" ? 248 : 202)))
             cellHeight: novaHome.pageTitle === "TV en vivo" ? 214 : 324
             clip: true
             cacheBuffer: 450
@@ -84,7 +91,7 @@ Item {
                 live: modelData.kind === 2 || (channel && modelData.kind === 0)
                 now: overlay.now
                 focused: overlay.gridFocused && entries.currentIndex === index
-                onActivated: novaHome.openItem(index)
+                onActivated: overlay.openSelected(index)
             }
             onCurrentIndexChanged: {
                 if(currentIndex >= 0 && count > 0)
