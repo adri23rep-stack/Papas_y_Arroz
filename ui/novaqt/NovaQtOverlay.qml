@@ -15,7 +15,8 @@ Item {
         if (item.metadataOnly) metadataRequested(item)
         else novaHome.openItem(index)
     }
-    readonly property int columns: Math.max(1, Math.floor(entries.width / entries.cellWidth))
+    readonly property bool hasWideCards: novaHome.pageTitle === "TV en vivo" || novaHome.items.some(item => item.kind === 2)
+    readonly property int columns: Math.max(1, Math.round(entries.width / entries.cellWidth))
     readonly property bool atFirstRow: novaHome.selectedItem < columns
     function moveGrid(dx, dy) {
         novaHome.selectGridItem(novaHome.selectedItem + dx + dy * columns)
@@ -77,7 +78,7 @@ Item {
             height: Math.max(220, parent.height - 181)
             model: novaHome.items
             currentIndex: novaHome.selectedItem
-            cellWidth: width / Math.max(1, Math.floor(width / (novaHome.pageTitle === "TV en vivo" ? 248 : 202)))
+            cellWidth: width / Math.max(1, Math.floor(width / (overlay.hasWideCards ? 248 : 202)))
             cellHeight: novaHome.pageTitle === "TV en vivo" ? 214 : 324
             clip: true
             cacheBuffer: 450
