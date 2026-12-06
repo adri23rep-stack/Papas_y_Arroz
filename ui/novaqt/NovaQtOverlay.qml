@@ -8,6 +8,7 @@ Item {
 
     property double now: 0
     property bool gridFocused: false
+    property bool reduceMotion: false
     signal metadataRequested(var entry)
     function openSelected(index) {
         if (index < 0 || index >= novaHome.items.length) return
@@ -91,6 +92,7 @@ Item {
                 channel: modelData.kind === 2 || novaHome.pageTitle === "TV en vivo"
                 live: modelData.kind === 2 || (channel && modelData.kind === 0)
                 now: overlay.now
+                reduceMotion: overlay.reduceMotion
                 focused: overlay.gridFocused && entries.currentIndex === index
                 onActivated: overlay.openSelected(index)
             }
