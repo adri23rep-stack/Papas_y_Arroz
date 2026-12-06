@@ -16,7 +16,7 @@ Item {
     property int sectionId: -1
     property bool showBrowse: sectionId >= 0
     readonly property bool empty: !entries || entries.length === 0
-    height: empty ? 90 : (channel ? 265 : 380)
+    height: empty ? 90 : (channel ? 265 : 410)
     width: parent ? parent.width : 1280
 
     Text {
@@ -25,7 +25,7 @@ Item {
         y: 0
         text: rail.heading
         font.family: "Segoe UI"
-        font.pixelSize: 30
+        font.pixelSize: 23
         font.weight: Font.DemiBold
         color: "#F4F3F7"
         renderType: Text.QtRendering
@@ -38,7 +38,7 @@ Item {
         text: "Ver todo   ›"
         font.family: "Segoe UI"
         font.pixelSize: 15
-        color: browseMouse.containsMouse ? "#C4B5FD" : "#B3B1BD"
+        color: browseMouse.containsMouse ? "#F4F4F5" : "#B3B1BD"
         Behavior on color { ColorAnimation { duration: 170 } }
         MouseArea {
             id: browseMouse
@@ -71,10 +71,10 @@ Item {
         x: 43
         y: 49
         width: Math.max(0,rail.width - 58)
-        height: rail.channel ? 204 : 314
+        height: rail.channel ? 204 : 370
         model: rail.entries
         orientation: ListView.Horizontal
-        spacing: rail.channel ? 4 : 5
+        spacing: 7
         interactive: true
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -88,6 +88,7 @@ Item {
             required property int index
             entry: modelData
             channel: rail.channel
+            cinematicExpansion: !rail.channel && rail.sectionId >= 0
             live: rail.channel && !rail.demo
             now: rail.now
             focused: rail.selected === index
