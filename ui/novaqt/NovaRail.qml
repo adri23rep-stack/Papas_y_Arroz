@@ -48,7 +48,7 @@ Item {
         font.family: "Segoe UI"
         font.pixelSize: 15
         color: browseMouse.containsMouse ? "#F4F4F5" : "#B3B1BD"
-        Behavior on color { ColorAnimation { duration: 170 } }
+        Behavior on color { enabled: !rail.reduceMotion; ColorAnimation { duration: 170 } }
         MouseArea {
             id: browseMouse
             anchors.fill: parent
@@ -114,7 +114,11 @@ Item {
         WheelHandler {
             target: null
             onWheel: (ev) => {
-                const delta = ev.angleDelta.y !== 0 ? ev.angleDelta.y : ev.angleDelta.x
+                // Ordinary vertical scrolling belongs to the home page.
+                // Use horizontal wheels/trackpads or Shift+wheel for this rail.
+                const delta = ev.angleDelta.x !== 0 ? ev.angleDelta.x :
+                    (ev.modifiers & Qt.ShiftModifier) ? ev.angleDelta.y : 0
+                if (!delta || strip.contentWidth <= strip.width) { ev.accepted = false; return }
                 strip.contentX = Math.max(0,Math.min(
                     Math.max(0,strip.contentWidth - strip.width),
                     strip.contentX - delta / 120 * 225))
