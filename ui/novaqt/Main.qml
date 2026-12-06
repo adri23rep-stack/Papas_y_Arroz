@@ -71,6 +71,7 @@ Window {
             if (dy < 0) zone = "nav"
             if (dy > 0) stepRail(-1, 1)
         } else if (zone === "rail") {
+            if (!rails[railIndex] || rails[railIndex].empty || !rails[railIndex].visible) { zone = "hero"; return }
             if (dy) stepRail(railIndex, dy > 0 ? 1 : -1)
             else cardIndex = Math.max(0, Math.min(rails[railIndex].entries.length - 1, cardIndex + dx))
         }
@@ -374,6 +375,7 @@ Window {
             Text {
                 width: parent.width
                 text: root.metadataEntry ? root.metadataEntry.title || "" : ""
+                textFormat: Text.PlainText
                 color: "#F4F4F5"
                 font.pixelSize: 42
                 font.bold: true
