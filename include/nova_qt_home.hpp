@@ -17,6 +17,7 @@
 // Qt only supplies the new catalog navigation, artwork and interaction layer.
 class NovaQtHome : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantList discovery READ discovery NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QVariantList demoItems READ demoItems NOTIFY changed)
     Q_PROPERTY(bool catalogConnected READ catalogConnected NOTIFY changed)
@@ -64,6 +65,7 @@ class NovaQtHome : public QObject {
 public:
     explicit NovaQtHome(QObject* parent=nullptr);
     ~NovaQtHome() override;
+    const QVariantList& discovery() const{return discovery_;}
     const QVariantList& channels() const{return channels_;}
     const QVariantList& demoItems() const{return demo_items_;}
     bool catalogConnected() const{return catalog_connected_;}
@@ -155,6 +157,8 @@ private:
     void showCatalog(xs::Catalog catalog,bool pushHistory);
     void navigate(int dx,int dy);
     void clickPointer(bool down);
+    QVariantList discovery_;
+    std::vector<xs::Entry> discovery_entries_;
     QVariantList channels_,series_,movies_,items_,continue_watching_,demo_items_;
     std::vector<xs::Entry> continue_entries_;
     xs::Entry featured_entry_,active_entry_;
