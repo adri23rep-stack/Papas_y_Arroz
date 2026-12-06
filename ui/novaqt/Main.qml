@@ -19,6 +19,9 @@ Window {
 
     // One focus path serves the keyboard and the paired iPhone's D-pad.
     property var metadataEntry: null
+    property bool featuredDetailsOpen: novaHome.featuredInfoVisible
+    property int featuredAction: 0
+    onFeaturedDetailsOpenChanged: featuredAction = 0
     property string zone: "hero"
     property int heroIndex: 0
     property int railIndex: 0
@@ -59,9 +62,13 @@ Window {
         if (step < 0) { zone = "hero"; page.contentY = 0 }
     }
     function move(dx, dy) {
-        if (metadataEntry !== null || overlay.pairingVisible || overlay.qualityVisible || novaHome.featuredInfoVisible || editingSearch) return
+        if (metadataEntry !== null || overlay.pairingVisible || overlay.qualityVisible || editingSearch) return
+        if (featuredDetailsOpen) {
+            if (dx) featuredAction = Math.max(0, Math.min(1, featuredAction + dx))
+            return
+        }
         if (zone === "nav") {
-            tabIndex = Math.max(0, Math.min(6, tabIndex + dx))
+            tabIndex = Math.max(0, Math.min(7, tabIndex + dx))
             if (dy > 0) zone = inCatalog ? "grid" : "hero"
         } else if (inCatalog) {
             if (dy < 0 && overlay.atFirstRow) zone = "nav"
@@ -81,12 +88,13 @@ Window {
         if (overlay.pairingVisible) { overlay.pairingVisible = false; return }
         if (overlay.qualityVisible) { overlay.qualityVisible = false; return }
         if (novaHome.featuredInfoVisible) {
+            const play = featuredAction === 0
             novaHome.closeFeaturedInfo()
-            novaHome.playFeatured()
+            if (play) novaHome.playFeatured()
         } else if (editingSearch) nav.submitSearch()
         else if (zone === "nav") {
-            if (tabIndex === 6) overlay.pairingVisible = true
-            else if (tabIndex === 5) overlay.qualityVisible = true
+            if (tabIndex === 7) overlay.pairingVisible = true
+            else if (tabIndex === 6) overlay.qualityVisible = true
             else nav.activateTab(tabIndex)
         } else if (inCatalog) overlay.openSelected(novaHome.selectedItem)
         else if (zone === "hero") hero.activate(heroIndex)
@@ -113,7 +121,7 @@ Window {
     Shortcut { sequence: "Return"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Enter"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Escape"; onActivated: root.goBack() }
-    Shortcut { sequence: "F9"; enabled: root.metadataEntry === null; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
+    Shortcut { sequence: "F9"; enabled: root.metadataEntry === null && !root.featuredDetailsOpen; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
 
     Flickable {
         id: page
@@ -235,9 +243,9 @@ Window {
         onTabChosen: (index) => {
             root.tabIndex = index
             if (index === 0) { root.zone = "hero"; page.contentY = 0 }
-            else if (index < 4) root.zone = "grid"
+            else if (index < 5) root.zone = "grid"
         }
-        visible: !overlay.pairingVisible && !overlay.qualityVisible && !novaHome.featuredInfoVisible
+        visible: root.metadataEntry === null && !overlay.pairingVisible && !overlay.qualityVisible && !novaHome.featuredInfoVisible
         z: 36
     }
 
@@ -272,91 +280,105 @@ Window {
         }
     }
 
-    // A real information view: never opens a random movie or reuses another
-    // title's plot. Both actions reference the SAME featured catalog entry.
+    // Full-screen detail view. Both actions use the current featured entry.
     Item {
         anchors.fill: parent
-        visible: novaHome.featuredInfoVisible
+        visible: root.featuredDetailsOpen
         z: 50
+        Rectangle { anchors.fill: parent; color: "#0B0B0D" }
+        MouseArea { anchors.fill: parent }
+        Image {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            width: parent.width * 0.65
+            height: parent.height * 0.80
+            source: root.featuredDetailsOpen ? novaHome.featuredBackdrop : ""
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            cache: true
+            smooth: true
+        }
         Rectangle {
             anchors.fill: parent
-            color: "#DD000000"
-            MouseArea {
-                anchors.fill: parent
-                onClicked: novaHome.closeFeaturedInfo()
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#FF0B0B0D" }
+                GradientStop { position: 0.36; color: "#F50B0B0D" }
+                GradientStop { position: 0.72; color: "#5A0B0B0D" }
+                GradientStop { position: 1.0; color: "#200B0B0D" }
             }
         }
         Rectangle {
-            id: detailsCard
-            width: Math.min(620,root.width - 80)
-            height: Math.min(400,root.height - 90)
-            anchors.centerIn: parent
-            color: "#18181D"
-            border.color: "#26262C"
-            border.width: 1
-            radius: 19
-            antialiasing: true
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#000B0B0D" }
+                GradientStop { position: 0.52; color: "#000B0B0D" }
+                GradientStop { position: 1; color: "#FF0B0B0D" }
+            }
+        }
+        Column {
+            anchors.left: parent.left
+            anchors.leftMargin: 54
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 60
+            width: Math.min(650, parent.width * 0.56)
+            spacing: 15
             Text {
-                x: 30; y: 31
-                width: parent.width - 65
+                text: "NOVA  /  DESTACADO"
+                color: "#E50914"; font.pixelSize: 17; font.bold: true
+            }
+            Text {
+                width: parent.width
                 text: novaHome.featuredTitle
-                font.family: "Segoe UI"
-                font.pixelSize: 31
-                font.weight: Font.Bold
-                color: "#FFFFFF"
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.pixelSize: root.width < 1100 ? 34 : 44
+                font.bold: true; color: "#F4F4F5"
+                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
             }
-            Text {
-                x: 31; y: 112
-                width: parent.width - 65
-                height: parent.height - 205
-                text: novaHome.featuredDescription || "El catálogo no proporciona una sinopsis para este título."
-                font.family: "Segoe UI"
-                font.pixelSize: 17
-                lineHeight: 1.25
-                color: "#CBC9D1"
-                wrapMode: Text.WordWrap
-                maximumLineCount: 7
-                elide: Text.ElideRight
-            }
-            Rectangle {
-                x: 30
-                y: parent.height - 72
-                width: 168
-                height: 43
-                radius: 11
-                color: infoPlayMouse.containsMouse ? "#E8E4F5" : "#F5F2FA"
+            Flickable {
+                width: parent.width
+                height: Math.min(150, Math.max(45, detailSynopsis.implicitHeight))
+                contentHeight: detailSynopsis.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
                 Text {
-                    anchors.centerIn: parent
-                    text: "▶  Reproducir"
-                    color: "#18131F"
-                    font.family: "Segoe UI"
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    id: detailSynopsis
+                    width: parent.width
+                    text: novaHome.featuredDescription || "Sin sinopsis disponible."
+                    textFormat: Text.PlainText
+                    color: "#C4C4CC"; font.pixelSize: 18
+                    wrapMode: Text.Wrap
                 }
-                MouseArea {
-                    id: infoPlayMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        novaHome.closeFeaturedInfo()
-                        novaHome.playFeatured()
+            }
+            Row {
+                spacing: 12
+                Rectangle {
+                    width: 180; height: 46; radius: 4
+                    color: root.featuredAction === 0 ? "#F4F4F5" : "#26262C"
+                    Text {
+                        anchors.centerIn: parent; text: "▶  Reproducir"
+                        color: root.featuredAction === 0 ? "#0B0B0D" : "#F4F4F5"
+                        font.pixelSize: 16; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onEntered: root.featuredAction = 0
+                        onClicked: { novaHome.closeFeaturedInfo(); novaHome.playFeatured() }
                     }
                 }
-            }
-            Text {
-                x: parent.width - 38
-                y: 11
-                text: "×"
-                font.pixelSize: 27
-                color: "#FFFFFF"
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: novaHome.closeFeaturedInfo()
+                Rectangle {
+                    width: 120; height: 46; radius: 4
+                    color: root.featuredAction === 1 ? "#F4F4F5" : "#26262C"
+                    Text {
+                        anchors.centerIn: parent; text: "Volver"
+                        color: root.featuredAction === 1 ? "#0B0B0D" : "#F4F4F5"
+                        font.pixelSize: 16; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onEntered: root.featuredAction = 1
+                        onClicked: novaHome.closeFeaturedInfo()
+                    }
                 }
             }
         }
