@@ -16,10 +16,16 @@ Item {
     property var entries: []
     property bool channel: false
     property bool demo: false
+    property real cardScale: 1.0
+    property int openingDelay: 1200
+    property bool reduceMotion: false
+    readonly property int posterHeight: Math.round(311 * cardScale)
+    readonly property int resumeHeight: Math.round(189 * cardScale)
+    readonly property int railBody: channel ? 204 : sectionId === -1 ? resumeHeight + 52 : Math.max(300, posterHeight) + 59
     property int sectionId: -1
     property bool showBrowse: sectionId >= 0
     readonly property bool empty: !entries || entries.length === 0
-    height: empty ? 90 : (channel ? 265 : sectionId === -1 ? 290 : 410)
+    height: empty ? 90 : railBody + 54
     width: parent ? parent.width : 1280
 
     Text {
@@ -74,7 +80,7 @@ Item {
         x: 43
         y: 49
         width: Math.max(0,rail.width - 58)
-        height: rail.channel ? 204 : rail.sectionId === -1 ? 240 : 370
+        height: rail.railBody
         model: rail.entries
         orientation: ListView.Horizontal
         spacing: 7
@@ -92,8 +98,10 @@ Item {
             entry: modelData
             channel: rail.channel
             cinematicExpansion: !rail.channel && rail.sectionId >= 0
-            artWidth: rail.channel ? 224 : rail.sectionId === -1 ? 336 : 210
-            artHeight: rail.channel ? 126 : rail.sectionId === -1 ? 189 : 311
+            artWidth: rail.channel ? 224 : Math.round((rail.sectionId === -1 ? 336 : 210) * rail.cardScale)
+            artHeight: rail.channel ? 126 : rail.sectionId === -1 ? rail.resumeHeight : rail.posterHeight
+            openingDelay: rail.openingDelay
+            reduceMotion: rail.reduceMotion
             live: rail.channel && !rail.demo
             now: rail.now
             focused: rail.selected === index
