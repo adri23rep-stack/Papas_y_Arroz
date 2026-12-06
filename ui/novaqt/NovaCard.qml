@@ -186,7 +186,7 @@ Item {
             x: 4
             y: card.artHeight + 9
             width: card.artWidth - 8
-            text: card.entry.title || ""
+            text: (card.entry.metadataOnly ? "ⓘ " : "") + (card.entry.title || "")
             color: card.active ? "#FFFFFF" : "#D9D7E0"
             font.family: "Segoe UI"
             font.pixelSize: card.channel ? 15 : 14
@@ -274,7 +274,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: "Abrir  ›"
+                text: card.entry.metadataOnly ? "Solo información" : "Abrir  ›"
                 color: "#F4F4F5"
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
