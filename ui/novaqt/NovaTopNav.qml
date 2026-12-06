@@ -7,6 +7,7 @@ Item {
     property bool searchOpen: false
     z: 18
 
+    signal appearanceRequested()
     signal pairRequested()
     signal settingsRequested()
     property int selected: -1
@@ -44,8 +45,8 @@ Item {
         width: 42
         height: 42
         radius: 4
-        color: pairMouse.containsMouse || nav.selected === 7 ? "#26262C" : "#222227"
-        border.width: nav.selected === 7 ? 2 : 0
+        color: pairMouse.containsMouse || nav.selected === 8 ? "#26262C" : "#222227"
+        border.width: nav.selected === 8 ? 2 : 0
         border.color: "#E50914"
         Accessible.role: Accessible.Button
         Accessible.name: "Vincular iPhone por QR o PIN"
@@ -82,8 +83,8 @@ Item {
         width: 42
         height: 42
         radius: 4
-        color: settingsMouse.containsMouse || nav.selected === 6 ? "#26262C" : "#222227"
-        border.width: nav.selected === 6 ? 2 : 0
+        color: settingsMouse.containsMouse || nav.selected === 7 ? "#26262C" : "#222227"
+        border.width: nav.selected === 7 ? 2 : 0
         border.color: "#E50914"
         Accessible.role: Accessible.Button
         Accessible.name: "Ajustes de calidad de video"
@@ -101,6 +102,18 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: nav.settingsRequested()
         }
+    }
+    Rectangle {
+        anchors.right: parent.right; anchors.rightMargin: 136
+        y: 13; width: 42; height: 42; radius: 4
+        color: appearanceMouse.containsMouse || nav.selected === 6 ? "#26262C" : "#222227"
+        border.width: nav.selected === 6 ? 2 : 0
+        border.color: "#E50914"
+        Accessible.role: Accessible.Button
+        Accessible.name: "Apariencia (F8)"
+        Accessible.onPressAction: nav.appearanceRequested()
+        Text { anchors.centerIn: parent; text: "Aa"; color: "#F4F4F5"; font.pixelSize: 18; font.bold: true }
+        MouseArea { id: appearanceMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nav.appearanceRequested() }
     }
     Row {
         x: 53
