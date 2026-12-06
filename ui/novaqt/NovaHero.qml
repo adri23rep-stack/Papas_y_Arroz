@@ -3,6 +3,7 @@ import QtQuick
 Item {
     id: hero
     property int selectedAction: -1
+    property bool reduceMotion: false
     function activate(index) {
         if (novaHome.loading) return
         if (!novaHome.featuredReady) novaHome.refresh()
@@ -79,6 +80,7 @@ Item {
         anchors.bottom: synopsis.top
         anchors.bottomMargin: 10
         width: Math.min(710, hero.width * 0.48)
+        textFormat: Text.PlainText
         text: novaHome.featuredReady ? novaHome.featuredTitle :
               novaHome.catalogConnected ? "Explora tu catálogo" : "Catálogo desconectado"
         font.family: "Segoe UI"
@@ -98,6 +100,7 @@ Item {
         y: Math.max(248,hero.railTop - 142)
         width: Math.min(560,hero.width * 0.46)
         height: 63
+        textFormat: Text.PlainText
         text: novaHome.featuredReady
             ? (novaHome.featuredDescription || "Sin sinopsis disponible en el catálogo.")
             : novaHome.loading ? "Conectando al servicio y consultando tu contenido..."
@@ -124,8 +127,9 @@ Item {
             antialiasing: true
             color: novaHome.loading ? "#4A4850" :
                    playMouse.containsMouse ? "#FFFFFF" : "#F4F4F5"
-            scale: playMouse.containsMouse ? 1.035 : 1
+            scale: playMouse.containsMouse && !hero.reduceMotion ? 1.035 : 1
             Behavior on scale {
+                enabled: !hero.reduceMotion
                 NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
             }
             Text {
