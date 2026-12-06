@@ -7,13 +7,10 @@
 #include <QString>
 
 namespace nova_discovery {
-// Read a user-supplied catalog response, not a plugin or a stream manifest.
-// No URL, script, credential or executable from this file is acted on.
-inline std::vector<xs::Entry> readSnapshot(const QString& path) {
-    constexpr qint64 maxBytes=2*1024*1024;
-    QFile f(path);
-    if(!f.open(QIODevice::ReadOnly)||f.size()>maxBytes)return {};
-    const auto bytes=f.read(maxBytes+1);
+inline constexpr qint64 maxBytes=2*1024*1024;
+// Parse metadata only; response URLs, scripts and stream fields are ignored.
+inline std::vector<xs::Entry> parseCatalog(const QByteArray& bytes,
+        const std::string& nameSpace="snapshot",const QString& expectedType={}) {
     if(bytes.size()>maxBytes)return {};
     QJsonParseError error;
     const auto doc=QJsonDocument::fromJson(bytes,&error);
@@ -30,13 +27,13 @@ inline std::vector<xs::Entry> readSnapshot(const QString& path) {
         auto name=o.value("name").toString().trimmed();
         const auto type=o.value("type").toString();
         if(id.isEmpty()||id.size()>256||name.isEmpty()||name.size()>300||
-           (type!="movie"&&type!="series"))continue;
+           (type!="movie"&&type!="series")||(!expectedType.isEmpty()&&type!=expectedType))continue;
         const auto imdbId=o.value("imdb_id").toString().toStdString();
         const auto raw=id.toStdString();
         xs::Entry e;
         e.kind=xs::EntryKind::ProviderDirectory;
         e.program_type=type=="movie"?"notflix-movie":"notflix-series";
-        e.content_id=imdb(imdbId)?imdbId:imdb(raw)?raw:"snapshot:"+raw;
+        e.content_id=imdb(imdbId)?imdbId:imdb(raw)?raw:nameSpace+":"+raw;
         e.title=name.toStdString();
         e.description=o.value("description").toString().left(1600).toStdString();
         // Intentionally omit arbitrary remote artwork URLs in this first
@@ -46,5 +43,10 @@ inline std::vector<xs::Entry> readSnapshot(const QString& path) {
     std::vector<xs::Entry> unique;
     append(unique,found);
     return unique;
+}
+inline std::vector<xs::Entry> readSnapshot(const QString& path) {
+    QFile f(path);
+    if(!f.open(QIODevice::ReadOnly)||f.size()>maxBytes)return {};
+    return parseCatalog(f.read(maxBytes+1));
 }
 }
