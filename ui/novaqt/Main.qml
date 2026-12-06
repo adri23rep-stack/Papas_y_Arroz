@@ -19,6 +19,23 @@ Window {
 
     // One focus path serves the keyboard and the paired iPhone's D-pad.
     property var metadataEntry: null
+    property bool appearanceOpen: false
+    property int appearanceRow: 0
+    property int cardSizePercent: 100
+    property int cardOpeningMs: 1200
+    property bool reduceHomeMotion: false
+    readonly property var appearanceChoices: [[75, 87, 100], [150, 1200, 2000], [false, true]]
+    function appearanceIndex(row) {
+        const value = row === 0 ? cardSizePercent : row === 1 ? cardOpeningMs : reduceHomeMotion
+        return appearanceChoices[row].indexOf(value)
+    }
+    function changeAppearance(row, step) {
+        const choices = appearanceChoices[row]
+        const next = choices[(Math.max(0, appearanceIndex(row)) + step + choices.length) % choices.length]
+        if (row === 0) cardSizePercent = next
+        else if (row === 1) cardOpeningMs = next
+        else reduceHomeMotion = next
+    }
     property bool featuredDetailsOpen: novaHome.featuredInfoVisible
     property int featuredAction: 0
     onFeaturedDetailsOpenChanged: featuredAction = 0
@@ -62,13 +79,18 @@ Window {
         if (step < 0) { zone = "hero"; page.contentY = 0 }
     }
     function move(dx, dy) {
+        if (appearanceOpen) {
+            if (dy) appearanceRow = Math.max(0, Math.min(3, appearanceRow + dy))
+            if (dx && appearanceRow < 3) changeAppearance(appearanceRow, dx)
+            return
+        }
         if (metadataEntry !== null || overlay.pairingVisible || overlay.qualityVisible || editingSearch) return
         if (featuredDetailsOpen) {
             if (dx) featuredAction = Math.max(0, Math.min(1, featuredAction + dx))
             return
         }
         if (zone === "nav") {
-            tabIndex = Math.max(0, Math.min(7, tabIndex + dx))
+            tabIndex = Math.max(0, Math.min(8, tabIndex + dx))
             if (dy > 0) zone = inCatalog ? "grid" : "hero"
         } else if (inCatalog) {
             if (dy < 0 && overlay.atFirstRow) zone = "nav"
@@ -84,6 +106,11 @@ Window {
         }
     }
     function choose() {
+        if (appearanceOpen) {
+            if (appearanceRow === 3) appearanceOpen = false
+            else changeAppearance(appearanceRow, 1)
+            return
+        }
         if (metadataEntry !== null) { metadataEntry = null; return }
         if (overlay.pairingVisible) { overlay.pairingVisible = false; return }
         if (overlay.qualityVisible) { overlay.qualityVisible = false; return }
@@ -93,14 +120,16 @@ Window {
             if (play) novaHome.playFeatured()
         } else if (editingSearch) nav.submitSearch()
         else if (zone === "nav") {
-            if (tabIndex === 7) overlay.pairingVisible = true
-            else if (tabIndex === 6) overlay.qualityVisible = true
+            if (tabIndex === 8) overlay.pairingVisible = true
+            else if (tabIndex === 7) overlay.qualityVisible = true
+            else if (tabIndex === 6) { appearanceRow = 0; appearanceOpen = true }
             else nav.activateTab(tabIndex)
         } else if (inCatalog) overlay.openSelected(novaHome.selectedItem)
         else if (zone === "hero") hero.activate(heroIndex)
         else if (zone === "rail") rails[railIndex].openCard(cardIndex)
     }
     function goBack() {
+        if (appearanceOpen) { appearanceOpen = false; return }
         if (metadataEntry !== null) { metadataEntry = null; return }
         if (overlay.pairingVisible) overlay.pairingVisible = false
         else if (overlay.qualityVisible) overlay.qualityVisible = false
@@ -121,7 +150,8 @@ Window {
     Shortcut { sequence: "Return"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Enter"; enabled: !root.editingSearch; onActivated: root.choose() }
     Shortcut { sequence: "Escape"; onActivated: root.goBack() }
-    Shortcut { sequence: "F9"; enabled: root.metadataEntry === null && !root.featuredDetailsOpen; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
+    Shortcut { sequence: "F8"; enabled: root.metadataEntry === null && !root.featuredDetailsOpen && !overlay.qualityVisible && !overlay.pairingVisible && !root.editingSearch; onActivated: { root.appearanceRow = 0; root.appearanceOpen = !root.appearanceOpen } }
+    Shortcut { sequence: "F9"; enabled: !root.appearanceOpen && root.metadataEntry === null && !root.featuredDetailsOpen; onActivated: overlay.qualityVisible = !overlay.qualityVisible }
 
     Flickable {
         id: page
@@ -136,6 +166,7 @@ Window {
             width: page.width
             selectedAction: root.zone === "hero" ? root.heroIndex : -1
             railTop: root.homeRowsTop
+            reduceMotion: root.reduceHomeMotion
         }
         Column {
             id: rows
@@ -149,6 +180,9 @@ Window {
                 selected: root.zone === "rail" && root.railIndex === 0 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
+                cardScale: root.cardSizePercent / 100.0
+                openingDelay: root.cardOpeningMs
+                reduceMotion: root.reduceHomeMotion
                 heading: "Prueba local del reproductor (no es TV en vivo)"
                 entries: novaHome.demoItems
                 sectionId: -1
@@ -162,6 +196,9 @@ Window {
                 selected: root.zone === "rail" && root.railIndex === 1 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
+                cardScale: root.cardSizePercent / 100.0
+                openingDelay: root.cardOpeningMs
+                reduceMotion: root.reduceHomeMotion
                 heading: "Continuar viendo"
                 entries: novaHome.continueWatching
                 sectionId: -1
@@ -173,6 +210,9 @@ Window {
                 selected: root.zone === "rail" && root.railIndex === 2 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
+                cardScale: root.cardSizePercent / 100.0
+                openingDelay: root.cardOpeningMs
+                reduceMotion: root.reduceHomeMotion
                 heading: "TV en vivo"
                 entries: novaHome.channels
                 sectionId: 0
@@ -184,6 +224,9 @@ Window {
                 selected: root.zone === "rail" && root.railIndex === 3 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
+                cardScale: root.cardSizePercent / 100.0
+                openingDelay: root.cardOpeningMs
+                reduceMotion: root.reduceHomeMotion
                 heading: "Series"
                 entries: novaHome.series
                 sectionId: 1
@@ -195,6 +238,9 @@ Window {
                 selected: root.zone === "rail" && root.railIndex === 4 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
+                cardScale: root.cardSizePercent / 100.0
+                openingDelay: root.cardOpeningMs
+                reduceMotion: root.reduceHomeMotion
                 heading: "Películas"
                 entries: novaHome.movies
                 sectionId: 2
@@ -207,6 +253,9 @@ Window {
                 selected: root.zone === "rail" && root.railIndex === 5 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
+                cardScale: root.cardSizePercent / 100.0
+                openingDelay: root.cardOpeningMs
+                reduceMotion: root.reduceHomeMotion
                 heading: "Descubrir · Solo información"
                 entries: novaHome.discovery
                 sectionId: 3
@@ -230,6 +279,7 @@ Window {
         id: overlay
         now: root.clockMs
         gridFocused: root.zone === "grid"
+        reduceMotion: root.reduceHomeMotion
         onMetadataRequested: (entry) => root.metadataEntry = entry
         z: pairingVisible || qualityVisible ? 48 : 33
     }
@@ -237,6 +287,7 @@ Window {
         anchors.top: parent.top
         width: parent.width
         id: nav
+        onAppearanceRequested: { searchOpen = false; root.appearanceRow = 0; root.appearanceOpen = true }
         onPairRequested: { searchOpen = false; overlay.pairingVisible = true }
         onSettingsRequested: { searchOpen = false; overlay.qualityVisible = true }
         selected: root.zone === "nav" ? root.tabIndex : -1
@@ -245,7 +296,7 @@ Window {
             if (index === 0) { root.zone = "hero"; page.contentY = 0 }
             else if (index < 5) root.zone = "grid"
         }
-        visible: root.metadataEntry === null && !overlay.pairingVisible && !overlay.qualityVisible && !novaHome.featuredInfoVisible
+        visible: !root.appearanceOpen && root.metadataEntry === null && !overlay.pairingVisible && !overlay.qualityVisible && !novaHome.featuredInfoVisible
         z: 36
     }
 
@@ -427,6 +478,57 @@ Window {
                 color: "#F4F4F5"
                 Text { anchors.centerIn: parent; text: "Volver"; color: "#0B0B0D"; font.bold: true; font.pixelSize: 17 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.metadataEntry = null }
+            }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: root.appearanceOpen
+        z: 70
+        color: "#DE0B0B0D"
+        MouseArea { anchors.fill: parent; onClicked: root.appearanceOpen = false }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(580, parent.width - 70)
+            height: 340
+            radius: 8
+            color: "#18181D"
+            MouseArea { anchors.fill: parent }
+            Column {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 12
+                Text { text: "Apariencia"; color: "#F4F4F5"; font.pixelSize: 26; font.bold: true }
+                Repeater {
+                    model: ["Tamaño de tarjetas", "Apertura de tarjetas", "Reducir movimiento", "Volver"]
+                    delegate: Rectangle {
+                        required property int index
+                        required property string modelData
+                        width: parent.width; height: 48; radius: 4
+                        color: root.appearanceRow === index ? "#F4F4F5" : "#26262C"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData
+                        Accessible.onPressAction: { if (index === 3) root.appearanceOpen = false; else root.changeAppearance(index, 1) }
+                        Text {
+                            anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                            text: modelData; font.pixelSize: 16; font.bold: true
+                            color: root.appearanceRow === index ? "#0B0B0D" : "#F4F4F5"
+                        }
+                        Text {
+                            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                            text: index === 0 ? ["Pequeño", "Mediano", "Grande"][root.appearanceIndex(0)] + "  ›" :
+                                  index === 1 ? ["Rápida", "Normal", "Lenta"][root.appearanceIndex(1)] + "  ›" :
+                                  index === 2 ? (root.reduceHomeMotion ? "Sí" : "No") + "  ›" : ""
+                            font.pixelSize: 15; color: root.appearanceRow === index ? "#3C3C44" : "#C4C4CC"
+                        }
+                        MouseArea {
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onEntered: root.appearanceRow = index
+                            onClicked: { if (index === 3) root.appearanceOpen = false; else root.changeAppearance(index, 1) }
+                        }
+                    }
+                }
+                Text { text: "Ajustes de esta sesión · F8"; color: "#C4C4CC"; font.pixelSize: 13 }
             }
         }
     }
