@@ -222,23 +222,34 @@ int main(int argc,char** argv){
         // Test responsive maximized-window layout without any real display.
         // The Qt offscreen platform provides a deterministic scene geometry.
         QObject* window=engine.rootObjects().front();
-        window->setProperty("width",1280);
-        window->setProperty("height",800);
-        QCoreApplication::processEvents();
-        const double compactRows=window->property("homeRowsTop").toDouble();
-        window->setProperty("width",1920);
-        window->setProperty("height",1080);
-        QCoreApplication::processEvents();
-        const double rowsTop=window->property("homeRowsTop").toDouble();
-        const double blackFadeBottom=window->property("backdropBottom").toDouble();
-        if(compactRows<450||compactRows>475||
-           rowsTop<550||rowsTop>580||
-           rowsTop-compactRows<90||
-           blackFadeBottom<rowsTop+84||blackFadeBottom>rowsTop+86){
-            std::fprintf(stderr,
-                         "NOVA_FULLSCREEN_LAYOUT_FAIL compact=%.1f rows=%.1f fade=%.1f\n",
-                         compactRows,rowsTop,blackFadeBottom);
-            return 3;
+        // Notflix intentionally places the first rail at 72% of the viewport.
+        // Check all supported sizes against the new layout contract, rather
+        // than the old compact Nova banner's 460-580 px clamp.
+        struct LayoutCase {int width,height,expectedRows;};
+        double previousRows=0;
+        for(const auto& layout:{LayoutCase{900,620,446},
+                                LayoutCase{1280,800,576},
+                                LayoutCase{1920,1080,778}}){
+            window->setProperty("width",layout.width);
+            window->setProperty("height",layout.height);
+            QCoreApplication::processEvents();
+            const double rowsTop=window->property("homeRowsTop").toDouble();
+            const double fadeBottom=window->property("backdropBottom").toDouble();
+            const double viewport=window->property("height").toDouble();
+            // Keep at least a quarter of the viewport available to browse.
+            // The dark fade must extend precisely 85px into the first rail.
+            if(viewport!=layout.height ||
+               rowsTop<layout.expectedRows-1||rowsTop>layout.expectedRows+1||
+               rowsTop<=previousRows||viewport-rowsTop<viewport*0.25||
+               fadeBottom<rowsTop+84||fadeBottom>rowsTop+86){
+                std::fprintf(stderr,
+                             "NOVA_FULLSCREEN_LAYOUT_FAIL %dx%d rows=%.1f expected=%d fade=%.1f viewport=%.1f\n",
+                             layout.width,layout.height,rowsTop,layout.expectedRows,fadeBottom,viewport);
+                return 3;
+            }
+            previousRows=rowsTop;
+            std::fprintf(stderr,"NOVA_NOTFLIX_LAYOUT_OK %dx%d rows=%.1f fade=%.1f\n",
+                         layout.width,layout.height,rowsTop,fadeBottom);
         }
         QObject* featured=window->findChild<QObject*>(
             QStringLiteral("novaFeaturedTitle"));
