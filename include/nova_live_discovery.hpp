@@ -1,6 +1,8 @@
 #pragma once
 #include "nova_discovery_qt.hpp"
+#include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDir>
 #include <QRegularExpression>
 #include <QUrl>
 #include <QSet>
@@ -80,25 +82,22 @@ inline QByteArray getJson(const QUrl& url){
 #else
     curl_easy_setopt(c,CURLOPT_PROTOCOLS,CURLPROTO_HTTPS);
 #endif
-    if(QFile::exists("cacert.pem"))curl_easy_setopt(c,CURLOPT_CAINFO,"cacert.pem");
+    const auto caPath=QDir(QCoreApplication::applicationDirPath()).filePath("cacert.pem");
+    const auto caFile=QFile::encodeName(caPath);
+    if(QFile::exists(caPath))curl_easy_setopt(c,CURLOPT_CAINFO,caFile.constData());
     const auto status=curl_easy_perform(c);
     long code=0;curl_easy_getinfo(c,CURLINFO_RESPONSE_CODE,&code);
     curl_easy_cleanup(c);
     return status==CURLE_OK&&code==200?body:QByteArray{};
 }
 // Configuration is local and explicit. No discovered URL can add a provider.
-// The sole built-in metadata service matches Notflix's default addon.
-inline std::vector<QUrl> configuredManifests(){
-    QFile file("nova_catalog_sources.json");
-    QJsonArray configured;
-    if(!file.exists())configured.append("https://v3-cinemeta.strem.io/manifest.json");
-    else {
-        if(!file.open(QIODevice::ReadOnly)||file.size()>65536)return {};
-        QJsonParseError error;
-        const auto doc=QJsonDocument::fromJson(file.read(65537),&error);
-        if(error.error!=QJsonParseError::NoError||!doc.isObject())return {};
-        configured=doc.object().value("manifests").toArray();
-    }
+inline std::vector<QUrl> configuredManifests(const QString& path="nova_catalog_sources.json"){
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly)||file.size()>65536)return {};
+    QJsonParseError error;
+    const auto doc=QJsonDocument::fromJson(file.read(65537),&error);
+    if(error.error!=QJsonParseError::NoError||!doc.isObject())return {};
+    const auto configured=doc.object().value("manifests").toArray();
     std::vector<QUrl> urls;
     for(const auto& value:configured){
         const QUrl url(value.toString(),QUrl::StrictMode);
@@ -108,15 +107,17 @@ inline std::vector<QUrl> configuredManifests(){
     }
     return urls;
 }
-inline LiveResult loadLive(){
+template<class Fetch>
+inline LiveResult loadLive(const std::vector<QUrl>& manifests,Fetch fetch){
     LiveResult result;
-    for(const auto& manifest:configuredManifests()){
-        const auto manifestBody=getJson(manifest);
+    for(const auto& manifest:manifests){
+        if(!safeManifest(manifest))continue;
+        const auto manifestBody=fetch(manifest);
         const auto available=routes(manifestBody);
         if(available.empty()){++result.failedRequests;continue;}
         const auto ns=QCryptographicHash::hash(manifest.toEncoded(),QCryptographicHash::Sha256).toHex().toStdString();
         for(const auto& route:available){
-            const auto body=getJson(catalogUrl(manifest,route));
+            const auto body=fetch(catalogUrl(manifest,route));
             auto entries=parseCatalog(body,ns,route.type);
             if(entries.empty()){++result.failedRequests;continue;}
             ++result.successfulCatalogs;

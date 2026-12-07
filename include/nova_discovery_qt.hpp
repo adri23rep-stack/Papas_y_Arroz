@@ -30,6 +30,7 @@ inline std::vector<xs::Entry> parseCatalog(const QByteArray& bytes,
            (type!="movie"&&type!="series")||(!expectedType.isEmpty()&&type!=expectedType))continue;
         const auto imdbId=o.value("imdb_id").toString().toStdString();
         const auto raw=id.toStdString();
+        if(imdb(imdbId)&&imdb(raw)&&imdbId!=raw)continue;
         xs::Entry e;
         e.kind=xs::EntryKind::ProviderDirectory;
         e.program_type=type=="movie"?"notflix-movie":"notflix-series";

@@ -30,7 +30,7 @@ Item {
 
     Text {
         id: headingText
-        x: 53
+        x: 34
         y: 0
         text: rail.heading
         font.family: "Segoe UI"
@@ -59,7 +59,7 @@ Item {
     }
 
     Text {
-        x: 55
+        x: 34
         y: 49
         width: rail.width - 110
         text: rail.demo ? "No hay video de prueba en esta instalación." :
@@ -77,9 +77,12 @@ Item {
 
     ListView {
         id: strip
-        x: 43
-        y: 49
-        width: Math.max(0,rail.width - 58)
+        objectName: "novaRailList"
+        x: 0
+        y: headingText.implicitHeight + 2
+        width: rail.width
+        leftMargin: 34
+        rightMargin: 34
         height: rail.railBody
         model: rail.entries
         orientation: ListView.Horizontal
@@ -96,6 +99,11 @@ Item {
             required property var modelData
             required property int index
             entry: modelData
+            inRail: true
+            onWidthChanged: {
+                if (focused && expanded && !strip.dragging && !strip.flicking)
+                    Qt.callLater(strip.revealSelected)
+            }
             channel: rail.channel
             cinematicExpansion: !rail.channel && rail.sectionId >= 0
             artWidth: rail.channel ? 224 : Math.round((rail.sectionId === -1 ? 336 : 210) * rail.cardScale)
@@ -107,10 +115,11 @@ Item {
             focused: rail.selected === index
             onActivated: rail.openCard(index)
         }
-        onCurrentIndexChanged: {
-            if(currentIndex>=0 && count>0)
+        function revealSelected() {
+            if (currentIndex >= 0 && currentIndex < count)
                 positionViewAtIndex(currentIndex,ListView.Contain)
         }
+        onCurrentIndexChanged: revealSelected()
         WheelHandler {
             target: null
             onWheel: (ev) => {
@@ -119,8 +128,8 @@ Item {
                 const delta = ev.angleDelta.x !== 0 ? ev.angleDelta.x :
                     (ev.modifiers & Qt.ShiftModifier) ? ev.angleDelta.y : 0
                 if (!delta || strip.contentWidth <= strip.width) { ev.accepted = false; return }
-                strip.contentX = Math.max(0,Math.min(
-                    Math.max(0,strip.contentWidth - strip.width),
+                strip.contentX = Math.max(strip.originX - strip.leftMargin,Math.min(
+                    strip.originX + strip.contentWidth + strip.rightMargin - strip.width,
                     strip.contentX - delta / 120 * 225))
                 ev.accepted = true
             }

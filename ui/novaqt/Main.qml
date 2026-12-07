@@ -20,6 +20,9 @@ Window {
 
     // One focus path serves the keyboard and the paired iPhone's D-pad.
     property var metadataEntry: null
+    onMetadataEntryChanged: {
+        if (metadataSynopsis) { metadataSynopsis.cancelFlick(); metadataSynopsis.contentY = 0 }
+    }
     property bool appearanceOpen: false
     property int appearanceRow: 0
     property alias cardSizePercent: appearanceSettings.cardSizePercent
@@ -93,7 +96,7 @@ Window {
             if (rails[i].visible && !rails[i].empty) {
                 zone = "rail"
                 railIndex = i
-                cardIndex = 0
+                cardIndex = Math.min(from < 0 ? 0 : cardIndex, rails[i].entries.length - 1)
                 revealRail()
                 return
             }
@@ -106,7 +109,11 @@ Window {
             if (dx && appearanceRow < 3) changeAppearance(appearanceRow, dx)
             return
         }
-        if (metadataEntry !== null || overlay.pairingVisible || overlay.qualityVisible || editingSearch) return
+        if (metadataEntry !== null) {
+            if (dy) metadataSynopsis.flick(0, -dy * 600)
+            return
+        }
+        if (overlay.pairingVisible || overlay.qualityVisible || editingSearch) return
         if (featuredDetailsOpen) {
             if (dx) featuredAction = Math.max(0, Math.min(1, featuredAction + dx))
             return
@@ -159,6 +166,8 @@ Window {
         else if (overlay.qualityVisible) overlay.qualityVisible = false
         else if (novaHome.featuredInfoVisible) novaHome.closeFeaturedInfo()
         else if (editingSearch) nav.searchOpen = false
+        else if (!inCatalog && zone === "rail" && cardIndex > 0) cardIndex = 0
+        else if (!inCatalog && zone === "rail") { zone = "nav"; page.contentY = 0 }
         else { novaHome.back(); if (!inCatalog) { zone = "hero"; page.contentY = 0 } }
     }
     Connections {
@@ -187,6 +196,7 @@ Window {
 
         NovaHero {
             id: hero
+            onMetadataRequested: (entry) => root.metadataEntry = entry
             width: page.width
             selectedAction: root.zone === "hero" ? root.heroIndex : -1
             railTop: root.homeRowsTop
@@ -335,7 +345,7 @@ Window {
         color: "#D9241820"
         border.width: 1
         border.color: "#95515E"
-        visible: !novaHome.loading &&
+        visible: !root.inCatalog && !novaHome.loading &&
                  (!novaHome.serviceConnected ||
                   (!novaHome.previewsLoading &&
                    novaHome.series.length === 0 && novaHome.movies.length === 0))
@@ -471,6 +481,7 @@ Window {
             Text { id: metadataHeading; text: "NOVA  /  DESCUBRIR"; color: "#E50914"; font.pixelSize: 18; font.bold: true }
             Text {
                 width: parent.width
+                objectName: "novaMetadataTitle"
                 id: metadataTitle
                 text: root.metadataEntry ? root.metadataEntry.title || "" : ""
                 textFormat: Text.PlainText
@@ -483,6 +494,7 @@ Window {
             }
             Text { id: metadataStatus; text: "Solo información · Fuente de reproducción no disponible"; color: "#C4C4CC"; font.pixelSize: 17 }
             Flickable {
+                id: metadataSynopsis
                 width: parent.width
                 height: Math.max(60, parent.height - metadataHeading.height - metadataTitle.height - metadataStatus.height - metadataBack.height - parent.spacing * 4)
                 contentHeight: synopsis.implicitHeight

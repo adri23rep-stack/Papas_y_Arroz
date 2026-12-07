@@ -1,5 +1,6 @@
 #include "nova_qt_home.hpp"
-#include "nova_discovery_qt.hpp"
+#include "nova_live_discovery.hpp"
+#include <QPromise>
 #include "nova_catalog_cache.hpp"
 #include "remote_server.hpp"
 #include "remote_pairing_qr.hpp"
@@ -178,12 +179,19 @@ QVariantList tvPreview(const std::vector<xs::Entry>& entries){
 QVariantMap itemFor(const xs::Entry& e){
     const bool cover=(e.artwork.rfind("https://",0)==0||
                       e.artwork.rfind("http://",0)==0)&&e.artwork.size()<1800;
+    const QUrl poster(QString::fromStdString(e.artwork),QUrl::StrictMode);
+    const QUrl backdrop(QString::fromStdString(e.backdrop),QUrl::StrictMode);
+    const bool sameArtHost=poster.scheme()=="https" && backdrop.isValid() &&
+        backdrop.scheme()=="https" && !backdrop.host().isEmpty() && backdrop.host()==poster.host() &&
+        backdrop.userInfo().isEmpty() && backdrop.port(443)==443 && !backdrop.hasQuery() &&
+        !backdrop.hasFragment() && e.backdrop.size()<1800;
     QVariantList schedule;
     for(const auto& program:e.schedule)
         schedule.append(QVariantMap{{"title",QString::fromStdString(program.title)},
                                     {"start",QString::fromStdString(program.start)},
                                     {"end",QString::fromStdString(program.end)}});
     return {{QStringLiteral("schedule"),schedule},
+            {QStringLiteral("backdrop"),sameArtHost?backdrop.toString():QString()},
             {QStringLiteral("metadataOnly"),nova_discovery::metadata(e)},
             {QStringLiteral("title"),QString::fromStdString(e.title)},
             {QStringLiteral("artwork"),cover?QString::fromStdString(e.artwork):QString()},
@@ -421,6 +429,7 @@ void NovaQtHome::setMotionMode(int value){
     emit changed();
 }
 NovaQtHome::~NovaQtHome(){
+    discovery_request_.cancel();
     if(source_request_)source_request_->cancel();
     if(previews_request_)previews_request_->cancel();
     remote_timer_.stop();
@@ -616,14 +625,7 @@ void NovaQtHome::refresh(){
         public_channels_=std::move(result.catalog);mergePublicChannels();updateFeatured();emit changed();
     });
     iptv->setFuture(QtConcurrent::run(&publicSpanishPlaylist));
-    auto* discovery=new QFutureWatcher<std::vector<xs::Entry>>(this);
-    connect(discovery,&QFutureWatcher<std::vector<xs::Entry>>::finished,this,[this,discovery,refresh_epoch]{
-        auto result=discovery->result();discovery->deleteLater();
-        if(refresh_epoch!=refresh_epoch_)return;
-        discovery_entries_=std::move(result);
-        discovery_=listFor(discovery_entries_);emit changed();
-    });
-    discovery->setFuture(QtConcurrent::run([](){return nova_discovery::readSnapshot(QStringLiteral("notflix_catalog.json"));}));
+    refreshDiscovery();
     auto* watcher=new QFutureWatcher<HomeSnapshot>(this);
     connect(watcher,&QFutureWatcher<HomeSnapshot>::finished,this,[this,watcher,refresh_epoch](){
         const auto snap=watcher->result();
@@ -694,6 +696,58 @@ void NovaQtHome::refresh(){
             }));
     });
     watcher->setFuture(QtConcurrent::run(&loadHome));
+}
+
+void NovaQtHome::refreshDiscovery(const QDir& directory){
+    const auto refresh_epoch=refresh_epoch_;
+    using Entries=std::vector<xs::Entry>;
+    discovery_request_.cancel();
+    auto* discovery=new QFutureWatcher<Entries>(this);
+    connect(discovery,&QFutureWatcher<Entries>::resultReadyAt,this,[this,discovery,refresh_epoch](int index){
+        if(refresh_epoch==refresh_epoch_ && !discovery->isCanceled())
+            applyDiscovery(discovery->resultAt(index));
+    });
+    connect(discovery,&QFutureWatcher<Entries>::finished,discovery,&QObject::deleteLater);
+    discovery_request_=QtConcurrent::run([directory](QPromise<Entries>& result){
+        auto entries=nova_discovery::readSnapshot(directory.filePath("notflix_catalog.json"));
+        result.addResult(entries);
+        const auto sources=nova_discovery::configuredManifests(directory.filePath("nova_catalog_sources.json"));
+        if(result.isCanceled()||sources.empty())return;
+        const auto live=nova_discovery::loadLive(sources,[&result](const QUrl& url){
+            return result.isCanceled()?QByteArray{}:nova_discovery::getJson(url);
+        });
+        if(result.isCanceled()||live.entries.empty())return;
+        nova_discovery::append(entries,live.entries);
+        result.addResult(std::move(entries));
+    });
+    discovery->setFuture(discovery_request_);
+}
+void NovaQtHome::applyDiscovery(std::vector<xs::Entry> entries){
+    discovery_entries_=std::move(entries);
+    discovery_=listFor(discovery_entries_);
+    const QString searchPrefix=QStringLiteral("Resultados: ");
+    const bool searchPage=browsing_ && page_title_.startsWith(searchPrefix);
+    if(browsing_ && (page_title_==QStringLiteral("Descubrir · Solo información") || searchPage)){
+        auto& rows=page_.entries;
+        const auto previousKey=selected_item_>=0 && size_t(selected_item_)<rows.size()
+            ? nova_discovery::key(rows[size_t(selected_item_)]) : std::string{};
+        rows.erase(std::remove_if(rows.begin(),rows.end(),nova_discovery::metadata),rows.end());
+        if(searchPage){
+            std::vector<xs::Entry> matches;
+            const auto query=page_title_.mid(searchPrefix.size());
+            for(const auto& entry:discovery_entries_)
+                if(QString::fromStdString(entry.title).contains(query,Qt::CaseInsensitive))matches.push_back(entry);
+            nova_discovery::append(rows,matches);
+        }else rows=discovery_entries_;
+        items_=listFor(rows);
+        const auto selected=std::find_if(rows.begin(),rows.end(),[&](const auto& entry){
+            return !previousKey.empty() && nova_discovery::key(entry)==previousKey;
+        });
+        selected_item_=selected==rows.end()?std::clamp(selected_item_,0,std::max(0,int(rows.size())-1)):
+            int(selected-rows.begin());
+        status_=rows.empty()?QStringLiteral("Este catálogo está vacío."):QStringLiteral("Selecciona un título.");
+    }
+    emit changed();
 }
 
 void NovaQtHome::showCatalog(xs::Catalog catalog,bool pushHistory){

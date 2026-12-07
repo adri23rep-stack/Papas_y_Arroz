@@ -10,6 +10,8 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QQuickItem>
+#include <QEventLoop>
 #include <QTimer>
 #include <QRegularExpression>
 #include <QScreen>
@@ -19,6 +21,45 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+
+// Exercise the same discovery, navigation and detail paths used by the desktop
+// and paired remote. The fixture directory contains no online source config.
+static bool smokeDiscovery(NovaQtHome& home,QObject* window){
+    QTemporaryDir fixture;
+    if(!fixture.isValid())return false;
+    QFile catalog(fixture.filePath("notflix_catalog.json"));
+    const QByteArray json=R"({"metas":[{"type":"movie","id":"local-a","name":"Prueba A"},{"type":"series","id":"local-b","name":"Prueba B"}]})";
+    if(!catalog.open(QIODevice::WriteOnly)||catalog.write(json)!=json.size())return false;
+    catalog.close();
+    QEventLoop wait;
+    QObject::connect(&home,&NovaQtHome::changed,&wait,[&]{
+        if(home.discovery().size()==2)wait.quit();
+    });
+    QTimer::singleShot(3000,&wait,&QEventLoop::quit);
+    home.refreshDiscovery(QDir(fixture.path()));
+    wait.exec();
+    if(home.discovery().size()!=2)return false;
+    auto* title=window->findChild<QQuickItem*>("novaMetadataTitle");
+    if(!title)return false;
+    home.selectPressed();
+    if(!title->isVisible() || title->property("text").toString()!="Prueba A" || home.playing())return false;
+    home.backPressed();
+    home.directionPressed(0,1);
+    home.directionPressed(1,0);
+    home.selectPressed();
+    if(!title->isVisible() || title->property("text").toString()!="Prueba B" || home.playing())return false;
+    home.backPressed();
+    if(title->isVisible() || window->property("cardIndex").toInt()!=1)return false;
+    home.openSection(3);
+    if(home.items().size()!=2)return false;
+    home.search("Prueba A");
+    if(home.items().size()!=1 || !home.items().first().toMap().value("metadataOnly").toBool())return false;
+    home.selectPressed();
+    if(!title->isVisible() || title->property("text").toString()!="Prueba A" || home.playing())return false;
+    home.backPressed();
+    home.backPressed();
+    return !home.browsing() && !title->isVisible() && !home.playing();
+}
 
 int main(int argc,char** argv){
     const bool smokeFullscreen=argc>1&&std::strcmp(argv[1],"--smoke-fullscreen")==0;
@@ -259,6 +300,11 @@ int main(int argc,char** argv){
             return 4;
         }
         checkpoint("fullscreen_layout_and_featured_title_passed");
+        if(!smokeDiscovery(home,window)){
+            std::fputs("NOVA_DISCOVERY_NAVIGATION_FAIL\n",stderr);
+            return 27;
+        }
+        std::puts("NOVA_DISCOVERY_NAVIGATION_OK");
     }
     if(smoke){
         QTimer::singleShot(1000,&app,[&app,&checkpoint](){

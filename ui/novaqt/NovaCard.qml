@@ -25,6 +25,8 @@ Item {
     property bool focused: false
     property bool hovered: mouse.containsMouse && card.visible
     property bool cinematicExpansion: false
+    property bool inRail: false
+    readonly property int inset: inRail ? 0 : 11
     Accessible.role: Accessible.Button
     Accessible.name: entry.title || ""
     Accessible.onPressAction: card.activated()
@@ -43,7 +45,7 @@ Item {
     property int artWidth: channel ? 224 : cinematicExpansion ? 210 : 166
     property int artHeight: channel ? 126 : cinematicExpansion ? 311 : 249
     readonly property bool active: hovered || focused
-    width: (expanded ? expandedWidth : artWidth) + 22
+    width: (expanded ? expandedWidth : artWidth) + 2 * inset
     Behavior on width { enabled: card.cinematicExpansion && !card.reduceMotion; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     onActiveChanged: resetExpansion()
     onEntryChanged: resetExpansion()
@@ -61,8 +63,8 @@ Item {
 
     Item {
         id: surface
-        x: 11
-        y: card.active ? 15 : 16
+        x: card.inset
+        y: card.inRail ? 8 : card.active ? 15 : 16
         width: card.artWidth
         height: card.artHeight + (card.channel ? 59 : 43)
         transformOrigin: Item.Center
@@ -259,9 +261,9 @@ Item {
     // Notflix's stacked expanded layout: 58% artwork, 42% information.
     // Measure the inner surface at its final width and clip the reveal.
     Item {
-        x: 11
-        y: 16
-        width: Math.max(0, card.width - 22)
+        x: card.inset
+        y: card.inRail ? 8 : 16
+        width: Math.max(0, card.width - 2 * card.inset)
         height: card.expandedHeight
         clip: true
         visible: card.cinematicExpansion && (card.expanded || fade.opacity > 0)
@@ -282,10 +284,9 @@ Item {
                 Image {
                     id: expandedCover
                     anchors.fill: parent
-                    source: fade.opacity > 0 || card.expanded ? (card.entry.artwork || "") : ""
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize.width: 500
-                    sourceSize.height: 750
+                    source: fade.opacity > 0 || card.expanded ? (card.entry.backdrop || card.entry.artwork || "") : ""
+                    fillMode: card.entry.backdrop ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                    sourceSize.width: card.entry.backdrop ? card.expandedWidth * 2 : 500
                     asynchronous: true
                     cache: true
                     smooth: true

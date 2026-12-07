@@ -116,7 +116,7 @@ Item {
         MouseArea { id: appearanceMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nav.appearanceRequested() }
     }
     Row {
-        x: 53
+        x: 34
         y: 22
         spacing: nav.width < 1100 ? 16 : 24
         Text {
@@ -140,7 +140,7 @@ Item {
                     index === 2 ? novaHome.browsing && novaHome.pageTitle === "Series" :
                     index === 3 ? novaHome.browsing && novaHome.pageTitle === "Películas" :
                     index === 4 ? novaHome.browsing && novaHome.pageTitle.indexOf("Descubrir") === 0 :
-                    nav.searchOpen
+                    nav.searchOpen || (novaHome.browsing && novaHome.pageTitle.indexOf("Resultados:") === 0)
                 Text {
                     id: title
                     text: tab.modelData
@@ -170,7 +170,7 @@ Item {
         }
     }
     Rectangle {
-        x: 53; y: 63
+        x: 34; y: 63
         width: Math.min(460,Math.max(280,nav.width - 150))
         height: 41
         radius: 11

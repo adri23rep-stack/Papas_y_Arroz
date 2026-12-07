@@ -4,7 +4,11 @@ Item {
     id: hero
     property int selectedAction: -1
     property bool reduceMotion: false
+    readonly property var editorialMetadata: !novaHome.featuredReady && novaHome.discovery.length
+        ? novaHome.discovery[0] : null
+    signal metadataRequested(var entry)
     function activate(index) {
+        if (editorialMetadata) { metadataRequested(editorialMetadata); return }
         if (novaHome.loading) return
         if (!novaHome.featuredReady) novaHome.refresh()
         else if (index === 1) novaHome.moreInfoFeatured()
@@ -41,29 +45,27 @@ Item {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: "#F20B0B0D" }
-            GradientStop { position: 0.35; color: "#B50B0B0D" }
-            GradientStop { position: 0.64; color: "#420B0B0D" }
-            GradientStop { position: 1.0; color: "#050B0B0D" }
+            GradientStop { position: 0.0; color: "#EB0B0B0D" }
+            GradientStop { position: 0.28; color: "#990B0B0D" }
+            GradientStop { position: 0.58; color: "#140B0B0D" }
+            GradientStop { position: 0.75; color: "#000B0B0D" }
         }
     }
     // Fade into the browse rails BELOW. Never end on a bright blue strip.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#080B0B0D" }
-            GradientStop { position: 0.44; color: "#080B0B0D" }
-            GradientStop { position: 0.72; color: "#660B0B0D" }
-            GradientStop { position: 0.89; color: "#E20B0B0D" }
+            GradientStop { position: 0.58; color: "#000B0B0D" }
+            GradientStop { position: 0.86; color: "#BF0B0B0D" }
             GradientStop { position: 1.0; color: "#FF0B0B0D" }
         }
     }
     Text {
-        x: 55
+        x: 34
         anchors.bottom: featuredTitle.top
         anchors.bottomMargin: 8
         width: Math.min(710,hero.width - 110)
-        text: novaHome.featuredReady ? "DESTACADO" :
+        text: hero.editorialMetadata ? "DESCUBRIR" : novaHome.featuredReady ? "DESTACADO" :
               novaHome.loading ? "CONECTANDO" :
               novaHome.catalogConnected ? "TU CATÁLOGO" : "CONEXIÓN PENDIENTE"
         color: "#E50914"
@@ -76,12 +78,12 @@ Item {
     Text {
         id: featuredTitle
         objectName: "novaFeaturedTitle"
-        x: 53
+        x: 34
         anchors.bottom: synopsis.top
         anchors.bottomMargin: 10
         width: Math.min(710, hero.width * 0.48)
         textFormat: Text.PlainText
-        text: novaHome.featuredReady ? novaHome.featuredTitle :
+        text: hero.editorialMetadata ? hero.editorialMetadata.title : novaHome.featuredReady ? novaHome.featuredTitle :
               novaHome.catalogConnected ? "Explora tu catálogo" : "Catálogo desconectado"
         font.family: "Segoe UI"
         font.pixelSize: hero.width > 1640 ? 54 : 45
@@ -96,12 +98,12 @@ Item {
     }
     Text {
         id: synopsis
-        x: 56
+        x: 34
         y: Math.max(248,hero.railTop - 142)
         width: Math.min(560,hero.width * 0.46)
         height: 63
         textFormat: Text.PlainText
-        text: novaHome.featuredReady
+        text: hero.editorialMetadata ? (hero.editorialMetadata.description || "Sin sinopsis disponible.") : novaHome.featuredReady
             ? (novaHome.featuredDescription || "Sin sinopsis disponible en el catálogo.")
             : novaHome.loading ? "Conectando al servicio y consultando tu contenido..."
             : novaHome.status
@@ -115,7 +117,7 @@ Item {
         renderType: Text.QtRendering
     }
     Row {
-        x: 56
+        x: 34
         y: Math.max(319,hero.railTop - 67)
         spacing: 13
         Rectangle {
@@ -134,7 +136,7 @@ Item {
             }
             Text {
                 anchors.centerIn: parent
-                text: novaHome.featuredReady ? "▶︎  Reproducir" : "↻  Reintentar"
+                text: hero.editorialMetadata ? "ⓘ  Más información" : novaHome.featuredReady ? "▶︎  Reproducir" : "↻  Reintentar"
                 color: "#17131D"
                 font.family: "Segoe UI"
                 font.pixelSize: 17
@@ -144,12 +146,9 @@ Item {
                 id: playMouse
                 anchors.fill: parent
                 hoverEnabled: true
-                enabled: !novaHome.loading
+                enabled: !!hero.editorialMetadata || !novaHome.loading
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if(novaHome.featuredReady) novaHome.playFeatured()
-                    else novaHome.refresh()
-                }
+                onClicked: hero.activate(0)
             }
         }
         Rectangle {

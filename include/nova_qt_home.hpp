@@ -5,6 +5,8 @@
 #include "saved_catalog.hpp"
 #include "playback_state.hpp"
 #include <QObject>
+#include <QFuture>
+#include <QDir>
 #include <QVariantList>
 #include <QString>
 #include <QTimer>
@@ -122,6 +124,7 @@ public:
     QString motionLabel() const;
     bool gpuRifeReady() const{return NovaQtPlayer::gpuRifeReady();}
     Q_INVOKABLE void refresh();
+    void refreshDiscovery(const QDir& directory=QDir::current());
     Q_INVOKABLE void playFeatured();
     Q_INVOKABLE void moreInfoFeatured(){featured_info_visible_=true;emit changed();}
     Q_INVOKABLE void closeFeaturedInfo(){featured_info_visible_=false;emit changed();}
@@ -157,6 +160,8 @@ private:
     void showCatalog(xs::Catalog catalog,bool pushHistory);
     void navigate(int dx,int dy);
     void clickPointer(bool down);
+    void applyDiscovery(std::vector<xs::Entry> entries);
+    QFuture<std::vector<xs::Entry>> discovery_request_;
     QVariantList discovery_;
     std::vector<xs::Entry> discovery_entries_;
     QVariantList channels_,series_,movies_,items_,continue_watching_,demo_items_;
