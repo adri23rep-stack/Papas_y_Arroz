@@ -20,6 +20,8 @@
 class NovaQtHome : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList discovery READ discovery NOTIFY changed)
+    Q_PROPERTY(bool seriesBackup READ seriesBackup NOTIFY changed)
+    Q_PROPERTY(bool moviesBackup READ moviesBackup NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QVariantList demoItems READ demoItems NOTIFY changed)
     Q_PROPERTY(bool catalogConnected READ catalogConnected NOTIFY changed)
@@ -73,8 +75,10 @@ public:
     bool catalogConnected() const{return catalog_connected_;}
     bool serviceConnected() const{return service_connected_;}
     QString serviceStatus() const{return service_status_;}
-    const QVariantList& series() const{return series_;}
-    const QVariantList& movies() const{return movies_;}
+    bool seriesBackup() const;
+    bool moviesBackup() const;
+    const QVariantList& series() const{return seriesBackup()?xuper_series_:series_;}
+    const QVariantList& movies() const{return moviesBackup()?xuper_movies_:movies_;}
     const QVariantList& items() const{return items_;}
     const QVariantList& continueWatching() const{return continue_watching_;}
     QString featuredTitle() const{return QString::fromStdString(featured_entry_.title);}
@@ -161,9 +165,12 @@ private:
     void navigate(int dx,int dy);
     void clickPointer(bool down);
     void applyDiscovery(std::vector<xs::Entry> entries);
+    void fillEmptyBackupPage();
     QFuture<std::vector<xs::Entry>> discovery_request_;
     QVariantList discovery_;
-    std::vector<xs::Entry> discovery_entries_;
+    std::vector<xs::Entry> discovery_entries_,xuper_series_entries_,xuper_movie_entries_;
+    QVariantList xuper_series_,xuper_movies_;
+    bool primary_vod_available_=false,saved_primary_series_=false,saved_primary_movies_=false;
     QVariantList channels_,series_,movies_,items_,continue_watching_,demo_items_;
     std::vector<xs::Entry> continue_entries_;
     xs::Entry featured_entry_,active_entry_;

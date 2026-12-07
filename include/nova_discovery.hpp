@@ -14,6 +14,14 @@ inline bool metadata(const xs::Entry& e) {
     return e.kind==xs::EntryKind::ProviderDirectory &&
         (e.program_type=="notflix-movie"||e.program_type=="notflix-series");
 }
+// Retain the primary source while it is loading, reachable, or has saved content.
+inline bool useXuperFallback(bool primaryLoading,bool primaryAvailable,
+        bool hasSavedPrimary,bool hasLocalSnapshot) {
+    return !primaryLoading&&!primaryAvailable&&!hasSavedPrimary&&hasLocalSnapshot;
+}
+inline bool xuperSnapshot(const xs::Entry& e) {
+    return metadata(e)&&e.content_id.rfind("snapshot:xupertv-",0)==0;
+}
 inline std::string key(const xs::Entry& e) {
     if(metadata(e)) return e.program_type+":"+e.content_id;
     if(e.kind!=xs::EntryKind::Asset || !imdb(e.content_id))return {};

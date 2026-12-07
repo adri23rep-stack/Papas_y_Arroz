@@ -254,6 +254,7 @@ Window {
                 visible: novaHome.catalogConnected
             }
             NovaRail {
+                onMetadataRequested: (entry) => root.metadataEntry = entry
                 id: seriesRail
                 selected: root.zone === "rail" && root.railIndex === 3 ? root.cardIndex : -1
                 now: root.clockMs
@@ -261,25 +262,27 @@ Window {
                 cardScale: root.cardSizePercent / 100.0
                 openingDelay: root.cardOpeningMs
                 reduceMotion: root.reduceHomeMotion
-                heading: "Series"
+                heading: novaHome.seriesBackup ? "Series · Respaldo XuperTV" : "Series"
                 entries: novaHome.series
                 sectionId: 1
                 channel: false
-                visible: novaHome.catalogConnected
+                visible: novaHome.catalogConnected || novaHome.seriesBackup
             }
             NovaRail {
+                onMetadataRequested: (entry) => root.metadataEntry = entry
                 id: movieRail
+                objectName: "novaHomeMovies"
                 selected: root.zone === "rail" && root.railIndex === 4 ? root.cardIndex : -1
                 now: root.clockMs
                 width: rows.width
                 cardScale: root.cardSizePercent / 100.0
                 openingDelay: root.cardOpeningMs
                 reduceMotion: root.reduceHomeMotion
-                heading: "Películas"
+                heading: novaHome.moviesBackup ? "Películas · Respaldo XuperTV" : "Películas"
                 entries: novaHome.movies
                 sectionId: 2
                 channel: false
-                visible: novaHome.catalogConnected
+                visible: novaHome.catalogConnected || novaHome.moviesBackup
             }
             NovaRail {
                 id: discoveryRail

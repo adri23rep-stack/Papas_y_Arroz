@@ -642,6 +642,16 @@ void NovaQtHome::refresh(){
         }else if(!root_.entries.empty()){
             service_status_+=QStringLiteral(" · Mostrando catálogo guardado.");
         }
+        primary_vod_available_=snap.service_connected&&!snap.root.entries.empty();
+        const auto savedSection=[this](const std::string& type){
+            const auto section=std::find_if(root_.entries.begin(),root_.entries.end(),
+                [&](const auto& e){return e.kind==xs::EntryKind::Section&&e.program_type==type;});
+            if(section==root_.entries.end())return false;
+            const auto cached=nova_cache::read(cache_scope_,nova_cache::pageKey(*section));
+            return cached&&!cached->entries.empty();
+        };
+        saved_primary_series_=!primary_vod_available_&&savedSection("0");
+        saved_primary_movies_=!primary_vod_available_&&savedSection("1");
         mergePublicChannels();
         updateFeatured();
         refreshContinue();
@@ -650,6 +660,7 @@ void NovaQtHome::refresh(){
         xs::RemoteServer::shared().index_assets(movie_entries_);
         if(!loading_&&!browsing_&&!player_.playing())status_=service_status_;
         previews_loading_=bool(session_)&&!snap.root.entries.empty();
+        fillEmptyBackupPage();
         emit changed();
         watcher->deleteLater();
         if(!previews_loading_)return;
@@ -722,9 +733,34 @@ void NovaQtHome::refreshDiscovery(const QDir& directory){
     });
     discovery->setFuture(discovery_request_);
 }
+bool NovaQtHome::seriesBackup() const {
+    return nova_discovery::useXuperFallback(refreshing_,primary_vod_available_,
+        saved_primary_series_||!series_entries_.empty(),!xuper_series_entries_.empty());
+}
+bool NovaQtHome::moviesBackup() const {
+    return nova_discovery::useXuperFallback(refreshing_,primary_vod_available_,
+        saved_primary_movies_||!movie_entries_.empty(),!xuper_movie_entries_.empty());
+}
+void NovaQtHome::fillEmptyBackupPage(){
+    if(!browsing_||!page_.entries.empty())return;
+    if(page_title_==QStringLiteral("Series")&&seriesBackup())openSection(1);
+    else if(page_title_==QStringLiteral("Películas")&&moviesBackup())openSection(2);
+}
 void NovaQtHome::applyDiscovery(std::vector<xs::Entry> entries){
+    xuper_series_entries_.clear();xuper_movie_entries_.clear();
+    for(const auto& entry:entries)
+        if(nova_discovery::xuperSnapshot(entry)){
+            auto& group=entry.program_type=="notflix-series"?xuper_series_entries_:xuper_movie_entries_;
+            group.push_back(entry);
+        }
+    const auto preview=[](const std::vector<xs::Entry>& group){
+        return listFor(std::vector<xs::Entry>(group.begin(),group.begin()+std::min(group.size(),size_t{24})));
+    };
+    xuper_series_=preview(xuper_series_entries_);
+    xuper_movies_=preview(xuper_movie_entries_);
     discovery_entries_=std::move(entries);
     discovery_=listFor(discovery_entries_);
+    fillEmptyBackupPage();
     const QString searchPrefix=QStringLiteral("Resultados: ");
     const bool searchPage=browsing_ && page_title_.startsWith(searchPrefix);
     if(browsing_ && (page_title_==QStringLiteral("Descubrir · Solo información") || searchPage)){
@@ -769,6 +805,14 @@ void NovaQtHome::openSection(int row){
     selected_section_=row;
     xs::Catalog page;
     page.title=row==0?"TV en vivo":row==1?"Series":"Películas";
+    const bool backup=(row==1&&seriesBackup())||(row==2&&moviesBackup());
+    if(backup){
+        page.title+=" · Respaldo XuperTV";
+        page.entries=row==1?xuper_series_entries_:xuper_movie_entries_;
+        history_.clear();showCatalog(std::move(page),false);
+        status_=QStringLiteral("Catálogo principal no disponible · Solo información.");
+        emit changed();return;
+    }
     const auto& previews=row==0?channel_entries_:
                          row==1?series_entries_:movie_entries_;
     page.entries=previews;
@@ -821,7 +865,8 @@ void NovaQtHome::openSection(int row){
 void NovaQtHome::openHomeCard(int row,int index){
     if((loading_&&!source_request_)||index<0)return;
     const auto& entries=row==3?discovery_entries_:row==0?channel_entries_:
-                        row==1?series_entries_:movie_entries_;
+        row==1?(seriesBackup()?xuper_series_entries_:series_entries_):
+               (moviesBackup()?xuper_movie_entries_:movie_entries_);
     if(static_cast<size_t>(index)>=entries.size())return;
     selected_section_=row;
     selected_home_card_=index;

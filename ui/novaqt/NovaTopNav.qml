@@ -137,8 +137,8 @@ Item {
                 property bool active:
                     index === 0 ? !novaHome.browsing :
                     index === 1 ? novaHome.browsing && novaHome.pageTitle === "TV en vivo" :
-                    index === 2 ? novaHome.browsing && novaHome.pageTitle === "Series" :
-                    index === 3 ? novaHome.browsing && novaHome.pageTitle === "Películas" :
+                    index === 2 ? novaHome.browsing && (novaHome.pageTitle === "Series" || novaHome.pageTitle === "Series · Respaldo XuperTV") :
+                    index === 3 ? novaHome.browsing && (novaHome.pageTitle === "Películas" || novaHome.pageTitle === "Películas · Respaldo XuperTV") :
                     index === 4 ? novaHome.browsing && novaHome.pageTitle.indexOf("Descubrir") === 0 :
                     nav.searchOpen || (novaHome.browsing && novaHome.pageTitle.indexOf("Resultados:") === 0)
                 Text {

@@ -61,6 +61,37 @@ static bool smokeDiscovery(NovaQtHome& home,QObject* window){
     return !home.browsing() && !title->isVisible() && !home.playing();
 }
 
+
+static bool smokeXuperBackup(NovaQtHome& home,QObject* window){
+    QTemporaryDir fixture;
+    if(!fixture.isValid())return false;
+    QFile catalog(fixture.filePath("notflix_catalog.json"));
+    const QByteArray json=R"({"metas":[{"type":"movie","id":"xupertv-local-a","name":"Pelicula de respaldo"},{"type":"series","id":"xupertv-local-b","name":"Serie de respaldo"},{"type":"series","id":"otro-catalogo","name":"Conservar en Descubrir"}]})";
+    if(!catalog.open(QIODevice::WriteOnly)||catalog.write(json)!=json.size())return false;
+    catalog.close();
+    QEventLoop wait;
+    QObject::connect(&home,&NovaQtHome::changed,&wait,[&]{
+        if(home.discovery().size()==3)wait.quit();
+    });
+    QTimer::singleShot(3000,&wait,&QEventLoop::quit);
+    home.refreshDiscovery(QDir(fixture.path()));
+    wait.exec();
+    auto* rail=window->findChild<QQuickItem*>("novaHomeMovies");
+    if(!rail||!rail->isVisible()||!rail->property("heading").toString().contains("Respaldo XuperTV")||
+       !home.moviesBackup()||!home.seriesBackup()||home.serviceConnected()||
+       home.movies().size()!=1||home.series().size()!=1)return false;
+    home.openSection(2);
+    if(home.items().size()!=1||!home.items().first().toMap().value("metadataOnly").toBool()||
+       !home.pageTitle().contains("Respaldo XuperTV")||home.playing())return false;
+    home.selectPressed();
+    auto* title=window->findChild<QQuickItem*>("novaMetadataTitle");
+    if(!title||!title->isVisible()||title->property("text").toString()!="Pelicula de respaldo"||
+       home.playing())return false;
+    home.backPressed();
+    home.backPressed();
+    return !home.browsing()&&!title->isVisible();
+}
+
 int main(int argc,char** argv){
     const bool smokeFullscreen=argc>1&&std::strcmp(argv[1],"--smoke-fullscreen")==0;
     const bool smoke=smokeFullscreen||
@@ -305,6 +336,10 @@ int main(int argc,char** argv){
             return 27;
         }
         std::puts("NOVA_DISCOVERY_NAVIGATION_OK");
+        if(!smokeXuperBackup(home,window)){
+            std::fputs("NOVA_XUPER_BACKUP_FAIL\n",stderr);return 28;
+        }
+        std::puts("NOVA_XUPER_BACKUP_OK");
     }
     if(smoke){
         QTimer::singleShot(1000,&app,[&app,&checkpoint](){
